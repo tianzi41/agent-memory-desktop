@@ -28,6 +28,7 @@ import { dbChoiceToStoreConfigs, LocalBackendResolver } from "../core/backend-se
 import type { BackendResolver } from "../core/backend-selection/index.js";
 import { applyMetadataEnvFromGatewayConfig } from "./metadata-env.js";
 import { initDataDirectories } from "../utils/pipeline-factory.js";
+import { configureLlmHealth, llmHealthSnapshot } from "../core/health/llm-health.js";
 import { SessionFilter } from "../utils/session-filter.js";
 import { WorkerPermitPool } from "../services/worker-permit-pool.js";
 import { createExtractorAdapter, SkillExtractor as SkillExtractorClass } from "../core/skill/skill-extractor.js";
@@ -526,6 +527,9 @@ export class TdaiGateway {
   async start(): Promise<void> {
     // Initialize data directories
     initDataDirectories(this.config.data.baseDir);
+
+    // LLM 健康状态落盘到数据目录，供 /health → 管理网页/托盘预警
+    configureLlmHealth({ dataDir: this.config.data.baseDir, logger: this.logger });
 
     applyMetadataEnvFromGatewayConfig(this.config.metadata);
 
@@ -1459,6 +1463,7 @@ export class TdaiGateway {
   }
 
   private handleHealth(res: http.ServerResponse): void {
+    const llm = llmHealthSnapshot();
     const response: HealthResponse = {
       status: this.core.getVectorStore() ? "ok" : "degraded",
       version: VERSION,
@@ -1466,6 +1471,17 @@ export class TdaiGateway {
       stores: {
         vectorStore: !!this.core.getVectorStore(),
         embeddingService: !!this.core.getEmbeddingService(),
+      },
+      // 提醒业务方：连续失败达阈值才出现；恢复后自动清空（无活跃告警时数组为空）
+      alerts: llm.alerts,
+      llm: {
+        status: llm.status,
+        consecutive_failures: llm.consecutive_failures,
+        last_kind: llm.last_kind,
+        last_error: llm.last_error,
+        last_failure_at: llm.last_failure_at,
+        last_success_at: llm.last_success_at,
+        recovered_at: llm.recovered_at,
       },
       // Integrated services status
       services: {
@@ -1844,13 +1860,15 @@ export class TdaiGateway {
       }
       this.logger.warn(
         `[gateway] integrations/ not available (${err instanceof Error ? err.message : String(err)}); ` +
-          `falling back to inline LocalConfigSource + NoopQuotaReporter (standalone only).`,
+          `falling back to inline LocalConfigSource + LocalQuotaReporter (standalone only).`,
       );
       const { LocalConfigSource } = await import("../core/instance-config-provider.js");
-      const { NoopQuotaReporter } = await import("../core/quota/noop-quota-reporter.js");
+      // 不再用 NoopQuotaReporter：本地版没有远程配额源，但鉴权/订阅异常
+      // 通过 LLM 健康模块在本地识别，并在 /health 的 alerts 中可见。
+      const { LocalQuotaReporter } = await import("../core/quota/local-quota-reporter.js");
       adapterDeps = {
         configSource: new LocalConfigSource(this.logger),
-        quotaReporter: new NoopQuotaReporter(),
+        quotaReporter: new LocalQuotaReporter(this.logger),
       };
     }
 

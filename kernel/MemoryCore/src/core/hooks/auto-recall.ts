@@ -224,6 +224,25 @@ async function performAutoRecallCore(params: {
   }
   const tPersonaEnd = performance.now();
 
+  // Load project facts (方案 A) — 按项目 + 时效 + 权威排序，注入在 scene navigation 之前
+  let projectFactsContext: string | undefined;
+  if (cfg.facts?.enabled) {
+    try {
+      const { buildProjectFactsContext } = await import("../facts/fact-search.js");
+      // facts 账本在全局 projects/ 下，不在 profiles/<id>/ 内
+      projectFactsContext = await buildProjectFactsContext(pluginDataDir, userText || "", cfg.facts);
+      if (projectFactsContext) {
+        logger?.info?.(`${TAG} Project facts injected: ${projectFactsContext.length} chars`);
+      } else {
+        logger?.info?.(`${TAG} Project facts empty (dir=${pluginDataDir}, query=${(userText || "").slice(0, 40)})`);
+      }
+    } catch (err) {
+      logger?.info?.(`${TAG} Project facts unavailable: ${String(err)}`);
+    }
+  } else {
+    logger?.info?.(`${TAG} Project facts disabled by config`);
+  }
+
   // Load full scene navigation (L2 layer)
   const tSceneStart = performance.now();
   let sceneNavigation: string | undefined;
@@ -242,7 +261,7 @@ async function performAutoRecallCore(params: {
   }
   const tSceneEnd = performance.now();
 
-  if (memoryLines.length === 0 && !personaContent && !sceneNavigation) {
+  if (memoryLines.length === 0 && !personaContent && !sceneNavigation && !projectFactsContext) {
     const totalMs = performance.now() - tRecallStart;
     logger?.info(
       `${TAG} ⏱ Recall timing: total=${totalMs.toFixed(0)}ms, ` +
@@ -270,8 +289,15 @@ async function performAutoRecallCore(params: {
   if (personaContent) {
     stableParts.push(`<user-persona>\n${personaContent}\n</user-persona>`);
   }
+  if (projectFactsContext) {
+    stableParts.push(projectFactsContext);
+  }
   if (sceneNavigation) {
-    stableParts.push(`<scene-navigation>\n${sceneNavigation}\n</scene-navigation>`);
+    // 事实卡优先；场景导航降为补充参考，避免两段叙述互相打架时抢权重
+    const note = projectFactsContext
+      ? "（补充参考：项目事实卡优先，若与上方 <project-facts> 冲突以事实卡为准）\n"
+      : "";
+    stableParts.push(`<scene-navigation>\n${note}${sceneNavigation}\n</scene-navigation>`);
   }
 
   // Dynamic part: L1 relevant memories (changes every turn) → prependContext (user prompt)
@@ -494,7 +520,7 @@ async function searchMemories(
   try {
     if (effectiveStrategy === "keyword") {
       const tFts = performance.now();
-      const lines = await searchByKeyword(cleanText, pluginDataDir, maxResults, threshold, logger, vectorStore);
+      const lines = await searchByKeyword(cleanText, pluginDataDir, maxResults, threshold, logger, vectorStore, cfg.recall.candidateK);
       return { lines, timing: { ftsMs: performance.now() - tFts, embeddingMs: 0, ftsHits: lines.length, embeddingHits: 0 } };
     }
 
@@ -536,13 +562,14 @@ async function searchByKeyword(
   threshold: number,
   logger?: Logger,
   vectorStore?: IMemoryStore,
+  candidateK: number = maxResults * 2,
 ): Promise<string[]> {
   // Prefer FTS5 if available
   if (vectorStore?.isFtsAvailable()) {
     const ftsQuery = buildFtsQuery(userText);
     if (ftsQuery) {
       logger?.debug?.(`${TAG} [keyword-fts] Using FTS5 BM25 search: query="${ftsQuery}"`);
-      const ftsResults = await vectorStore.searchL1Fts(ftsQuery, maxResults * 2);
+      const ftsResults = await vectorStore.searchL1Fts(ftsQuery, candidateK);
       if (ftsResults.length > 0) {
         logger?.debug?.(
           `${TAG} [keyword-fts] FTS5 raw results (${ftsResults.length}): ` +

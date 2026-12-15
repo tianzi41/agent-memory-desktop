@@ -23,6 +23,18 @@ export interface HealthResponse {
     vectorStore: boolean;
     embeddingService: boolean;
   };
+  /** 活跃的 LLM 健康告警（达阈值才出现，恢复后自动清空）。 */
+  alerts?: unknown[];
+  /** LLM 健康计数摘要（供管理网页展示最近失败/恢复时间）。 */
+  llm?: {
+    status: string;
+    consecutive_failures: number;
+    last_kind: string | null;
+    last_error: string | null;
+    last_failure_at: string | null;
+    last_success_at: string | null;
+    recovered_at: string | null;
+  };
   /** Integrated services status (only present when state_backend is configured) */
   services?: {
     timerScanner: unknown;

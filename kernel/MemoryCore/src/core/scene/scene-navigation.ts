@@ -106,7 +106,17 @@ export function renderSceneNavigation(
 ): string {
   if (entries.length === 0) return "";
 
-  const sorted = [...entries].sort((a, b) => b.heat - a.heat);
+  // 方案 A：时效优先。heat 只是累计更新次数，不能代表"最新"；
+  // 新项目（heat 低）必须靠 updated 时间排到前面。
+  const sorted = [...entries].sort((a, b) => {
+    const ta = Date.parse(a.updated ?? "");
+    const tb = Date.parse(b.updated ?? "");
+    if (Number.isFinite(ta) || Number.isFinite(tb)) {
+      const diff = (Number.isFinite(tb) ? tb : 0) - (Number.isFinite(ta) ? ta : 0);
+      if (diff !== 0) return diff;
+    }
+    return b.heat - a.heat;
+  });
 
   const blocks = sorted.map((e) => {
     const pathLine = `### Path: ${opts.pathFor(e)}`;

@@ -57,6 +57,10 @@ export interface SceneExtractorOptions {
   /** Resolved custom strategy. Undefined preserves the current system prompt exactly. */
   memoryPrompt?: ResolvedMemoryPrompt;
   sceneBackupCount?: number;
+  /** scene 文件字符上限（代码强制；默认 1800）。 */
+  maxSceneChars?: number;
+  /** 是否启用长度守卫（默认 true）。 */
+  enforceSceneChars?: boolean;
   timeoutMs?: number;
   logger?: ExtractorLogger;
   /** Plugin instance ID for metric reporting (optional) */
@@ -101,6 +105,8 @@ export class SceneExtractor {
   private runner: LLMRunner;
   private maxScenes: number;
   private sceneBackupCount: number;
+  private maxSceneChars: number;
+  private enforceSceneChars: boolean;
   private promptMode: MemoryPromptMode;
   private memoryPrompt: ResolvedMemoryPrompt | undefined;
   private timeoutMs: number;
@@ -115,6 +121,8 @@ export class SceneExtractor {
     this.promptMode = opts.promptMode ?? "chat";
     this.memoryPrompt = opts.memoryPrompt;
     this.sceneBackupCount = opts.sceneBackupCount ?? 10;
+    this.maxSceneChars = opts.maxSceneChars ?? 1800;
+    this.enforceSceneChars = opts.enforceSceneChars ?? true;
     this.timeoutMs = opts.timeoutMs ?? 300_000; // 5 min — LLM may do multiple tool calls
     this.logger = opts.logger;
     this.instanceId = opts.instanceId;
@@ -140,7 +148,15 @@ export class SceneExtractor {
    * 回滚会干掉对方已提交的场景（K-CRIT-02）。用场景目录本身作为锁键把整个
    * extract 串行化；单进程部署下足够，跨节点由存储后端负责。
    */
-  async extract(memories: Array<{ content: string; created_at: string; id?: string }>): Promise<ExtractionResult> {
+  async extract(memories: Array<{
+    content: string;
+    created_at: string;
+    id?: string;
+    sessionId?: string;
+    type?: string;
+    priority?: number;
+    scene_name?: string;
+  }>): Promise<ExtractionResult> {
     const lockKey = this.storage
       ? StoragePaths.sceneBlocksDir
       : (await import("node:path")).default.join(this.dataDir, "scene_blocks");
@@ -150,7 +166,15 @@ export class SceneExtractor {
   /**
    * 真正的抽取流程（由 extract 持有全局锁后调用，勿直接调用）。
    */
-  async extractLocked(memories: Array<{ content: string; created_at: string; id?: string }>): Promise<ExtractionResult> {
+  async extractLocked(memories: Array<{
+    content: string;
+    created_at: string;
+    id?: string;
+    sessionId?: string;
+    type?: string;
+    priority?: number;
+    scene_name?: string;
+  }>): Promise<ExtractionResult> {
     const extractStartMs = Date.now();
     this.logger?.info(`${TAG} extract() start: ${memories.length} memories`);
 
@@ -537,6 +561,25 @@ export class SceneExtractor {
         });
       } catch {
         // 静默忽略
+      }
+    }
+
+    // 长度守卫：只处理本次被修改的文件，超限归档后截断（不丢原文）
+    if (this.enforceSceneChars) {
+      try {
+        const { enforceSceneLengths } = await import("./scene-length-guard.js");
+        const guard = await enforceSceneLengths({
+          dataDir: this.dataDir,
+          maxChars: this.maxSceneChars,
+          sinceMs: extractStartMs,
+          storage: this.storage,
+          logger: this.logger,
+        });
+        if (guard.truncated > 0) {
+          this.logger?.info(`${TAG} length guard: ${guard.truncated}/${guard.checked} 个场景超限并已截断`);
+        }
+      } catch (err) {
+        this.logger?.warn?.(`${TAG} length guard failed (non-blocking): ${String(err)}`);
       }
     }
 

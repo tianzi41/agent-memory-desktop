@@ -35,4 +35,35 @@ $ni.Add_MouseClick({
 })
 
 Write-Host "[AgentMemory tray] running"
+
+# ---- LLM health alert balloon ----
+# Polls the existing Web UI API (no new popup window). The kernel already
+# dedupes alerts (threshold + cooldown), so the tray only needs to remember
+# the last shown alert id. When the alert clears, the marker is removed and
+# the next incident will notify again.
+$script:alertStateFile = Join-Path $PSScriptRoot "logs\.tray-alert-id"
+$alertTimer = New-Object System.Windows.Forms.Timer
+$alertTimer.Interval = 60000
+$alertTimer.Add_Tick({
+    try {
+        $s = Invoke-RestMethod -Uri "http://127.0.0.1:8430/api/status" -TimeoutSec 3
+        $list = @($s.alerts)
+        if ($list.Count -gt 0) {
+            $id = [string]$list[0].id
+            $last = ""
+            if (Test-Path $script:alertStateFile) { $last = (Get-Content $script:alertStateFile -Raw -ErrorAction SilentlyContinue) }
+            if ($last) { $last = $last.Trim() }
+            if ($id -and $id -ne $last) {
+                $script:ni.ShowBalloonTip(8000, "AgentMemory", [string]$list[0].message, [System.Windows.Forms.ToolTipIcon]::Warning)
+                $logDir = Split-Path -Parent $script:alertStateFile
+                if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
+                Set-Content -Path $script:alertStateFile -Value $id -Encoding ascii
+            }
+        } else {
+            if (Test-Path $script:alertStateFile) { Remove-Item $script:alertStateFile -Force -ErrorAction SilentlyContinue }
+        }
+    } catch { /* web not up yet - retry next tick */ }
+})
+$alertTimer.Start()
+
 [System.Windows.Forms.Application]::Run()

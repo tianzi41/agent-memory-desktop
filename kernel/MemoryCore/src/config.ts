@@ -7,6 +7,8 @@
  * Minimal config (zero config): {} — all fields have sensible defaults.
  */
 
+import type { FactsConfig } from "./core/facts/types.js";
+
 // ============================
 // Type definitions
 // ============================
@@ -61,6 +63,10 @@ export interface PersonaConfig {
   model?: string;
   /** Prompt family for L2/L3 prompts (default: chat; code prompts will be wired as they are added). */
   promptMode: MemoryPromptMode;
+  /** 单个 scene 文件字符上限（默认 1800；代码强制执行）。 */
+  maxSceneChars: number;
+  /** 超限时是否归档溢出并截断（默认 true）。 */
+  enforceSceneChars: boolean;
 }
 
 /** Pipeline trigger settings (L1→L2→L3 scheduling). */
@@ -87,6 +93,11 @@ export interface RecallConfig {
   enabled: boolean;
   /** Max results to return (default: 5) */
   maxResults: number;
+  /**
+   * L1 FTS candidate pool size before threshold/final slice (default: 50, clamped 10-100).
+   * Only widens the recall candidate set; injection count, score threshold and timeout are unchanged.
+   */
+  candidateK: number;
   /** Max characters injected for a single recalled L1 memory. 0 disables the per-memory limit. */
   maxCharsPerMemory: number;
   /** Max total characters injected for all recalled L1 memories. 0 disables the total limit. */
@@ -333,6 +344,8 @@ export interface MemoryTdaiConfig {
   capture: CaptureConfig;
   extraction: ExtractionConfig;
   persona: PersonaConfig;
+  /** 项目事实卡（方案 A）。 */
+  facts: FactsConfig;
   pipeline: PipelineTriggerConfig;
   recall: RecallConfig;
   embedding: EmbeddingConfig;
@@ -400,6 +413,9 @@ export function parseConfig(raw: Record<string, unknown> | undefined): MemoryTda
 
   // --- Persona (L2/L3) ---
   const personaGroup = obj(c, "persona");
+
+  // --- Facts (project cards) ---
+  const factsGroup = obj(c, "facts");
 
   // --- Pipeline ---
   const pipelineGroup = obj(c, "pipeline");
@@ -581,6 +597,46 @@ export function parseConfig(raw: Record<string, unknown> | undefined): MemoryTda
       sceneBackupCount: num(personaGroup, "sceneBackupCount") ?? 10,
       model: optStr(personaGroup, "model"),
       promptMode: normalizePromptMode(str(personaGroup, "promptMode"), globalPromptMode),
+      maxSceneChars: num(personaGroup, "maxSceneChars") ?? 1800,
+      enforceSceneChars: bool(personaGroup, "enforceSceneChars") ?? true,
+    },
+    facts: {
+      enabled: bool(factsGroup, "enabled") ?? true,
+      maxProjects: num(factsGroup, "maxProjects") ?? 2,
+      maxCharsTotal: num(factsGroup, "maxCharsTotal") ?? 8000,
+      canonEnabled: (() => {
+        const recallGroup = obj(factsGroup, "recall");
+        return bool(recallGroup, "canonEnabled") ?? bool(factsGroup, "canonEnabled") ?? true;
+      })(),
+      maxCharsCanon: (() => {
+        const recallGroup = obj(factsGroup, "recall");
+        return num(recallGroup, "maxCharsCanon") ?? num(factsGroup, "maxCharsCanon") ?? 2400;
+      })(),
+      relevanceRanking: (() => {
+        const fr = obj(factsGroup, "recall");
+        return bool(fr, "relevanceRanking") ?? false;
+      })(),
+      maxCardsPerSlot: (() => {
+        const fr = obj(factsGroup, "recall");
+        return num(fr, "maxCardsPerSlot") ?? 3;
+      })(),
+      crossSlotReconcile: (() => {
+        const fm = obj(factsGroup, "merge");
+        return bool(fm, "crossSlotReconcile") ?? bool(factsGroup, "crossSlotReconcile") ?? false;
+      })(),
+      crossSlotThreshold: (() => {
+        const fm = obj(factsGroup, "merge");
+        const n = num(fm, "crossSlotThreshold") ?? num(factsGroup, "crossSlotThreshold");
+        return n != null && n > 0 && n <= 1 ? n : 0.25;
+      })(),
+      maxCardsPerProject: num(factsGroup, "maxCardsPerProject") ?? 32,
+      maxCharsPerProject: num(factsGroup, "maxCharsPerProject") ?? 6000,
+      maxCharsPerCard: num(factsGroup, "maxCharsPerCard") ?? 600,
+      extractBatchSize: num(factsGroup, "extractBatchSize") ?? 6,
+      extractMaxTokens: num(factsGroup, "extractMaxTokens") ?? 32768,
+      extractTimeoutMs: num(factsGroup, "extractTimeoutMs") ?? 300_000,
+      maxRecordsPerRun: num(factsGroup, "maxRecordsPerRun") ?? 200,
+      resolveThreshold: num(factsGroup, "resolveThreshold") ?? 6,
     },
     pipeline: {
       // everyNConversations <= 0 会让下游取模算出 NaN——提炼触发器静默失效，
@@ -599,6 +655,8 @@ export function parseConfig(raw: Record<string, unknown> | undefined): MemoryTda
     recall: {
       enabled: bool(recallGroup, "enabled") ?? true,
       maxResults: num(recallGroup, "maxResults") ?? 5,
+      // 候选池深度：<10 抬到 10，>100 压到 100；旧配置无此字段时取 50（行为向后兼容）。
+      candidateK: Math.min(100, Math.max(10, num(recallGroup, "candidateK") ?? 50)),
       maxCharsPerMemory: num(recallGroup, "maxCharsPerMemory") ?? 0,
       maxTotalRecallChars: num(recallGroup, "maxTotalRecallChars") ?? 0,
       scoreThreshold: num(recallGroup, "scoreThreshold") ?? 0.3,

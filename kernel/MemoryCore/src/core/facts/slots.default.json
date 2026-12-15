@@ -1,0 +1,1863 @@
+[
+  {
+    "slot": "prompt.audit.rule.s1.1",
+    "domain": "prompt.flow",
+    "label": "每组修订顺序：读审计→先改→机检→用户过目→纠正→再改",
+    "aliases": [
+      "prompt.flow.each_group_order",
+      "每组顺序",
+      "修订流程"
+    ],
+    "keywords": [
+      "每组顺序",
+      "审计明细",
+      "先改",
+      "机检",
+      "用户过目",
+      "用户纠正",
+      "新正典"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s1.2",
+    "domain": "prompt.flow",
+    "label": "严重级先清，中轻级只当线索，审计建议按最新正典重筛",
+    "aliases": [
+      "严重级优先"
+    ],
+    "keywords": [
+      "严重级",
+      "先清",
+      "中轻级",
+      "线索",
+      "重筛",
+      "最新正典"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s1.3",
+    "domain": "prompt.flow",
+    "label": "逐组推进不批跳，AI 先改、用户逐组验收",
+    "aliases": [
+      "逐组推进"
+    ],
+    "keywords": [
+      "逐组推进",
+      "不批跳",
+      "逐组验收",
+      "先改"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s2.1",
+    "domain": "prompt.position",
+    "label": "人物朝向用镜头方位法，禁用『背对某口方向』",
+    "aliases": [
+      "prompt.character.facing_standard",
+      "prompt.camera.orientation_ban",
+      "人物朝向",
+      "镜头方位法"
+    ],
+    "keywords": [
+      "朝向",
+      "镜头方位",
+      "正面朝镜头",
+      "朝画面左",
+      "朝画面右",
+      "背对镜头",
+      "背对某口方向"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s2.2",
+    "domain": "prompt.position",
+    "label": "座位随光态切换：灭灯守夜背挨背、亮态围坐一圈；守夜座位正典",
+    "aliases": [
+      "rule.character.seating.canon",
+      "座位表",
+      "守夜座位",
+      "围坐"
+    ],
+    "keywords": [
+      "座位",
+      "守夜",
+      "围坐",
+      "脸朝外",
+      "脸朝圆心",
+      "背挨着背",
+      "顾野",
+      "苏念",
+      "林深",
+      "陈屿"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s2.3",
+    "domain": "prompt.position",
+    "label": "场景行钉标志物方位：雨林口画面左、沙漠口画面正中、铁门画面右",
+    "aliases": [
+      "场景标志物方位"
+    ],
+    "keywords": [
+      "雨林口",
+      "沙漠口",
+      "铁门",
+      "画面左",
+      "画面正中",
+      "画面右",
+      "标志物"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s2.4",
+    "domain": "prompt.position",
+    "label": "机位必须钉死在哪一侧，禁止只写『围坐圈外侧』",
+    "aliases": [
+      "机位钉侧"
+    ],
+    "keywords": [
+      "机位",
+      "钉死",
+      "哪一侧",
+      "身后",
+      "机位漂移",
+      "圈外侧"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s2.5",
+    "domain": "prompt.position",
+    "label": "旧『括号方位』座位表已被镜头方位法取代，两套不得并存",
+    "aliases": [
+      "拼图方位"
+    ],
+    "keywords": [
+      "括号方位",
+      "画面上",
+      "画面下",
+      "旧正典",
+      "两套并存",
+      "错位"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s3.1",
+    "domain": "prompt.shoot",
+    "label": "视频提示词只写可见之物；背景故事/内部状态/声音不入画面",
+    "aliases": [
+      "prompt.visibility_only"
+    ],
+    "keywords": [
+      "可见之物",
+      "背景故事",
+      "内部状态",
+      "回忆",
+      "在心里",
+      "打鼾",
+      "音效标签"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s3.2",
+    "domain": "prompt.shoot",
+    "label": "动作写可见动作链，禁抽象条件与触觉力度",
+    "aliases": [
+      "rule.plot.visible_action_chain",
+      "prompt.action.rules",
+      "可见动作链"
+    ],
+    "keywords": [
+      "可见动作链",
+      "抽象条件",
+      "触觉",
+      "用力按实",
+      "每数满一百",
+      "指节微屈",
+      "慢慢下压"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s3.3",
+    "domain": "prompt.shoot",
+    "label": "定格格＝可摆住的单一状态（照片测试），过程语言剥离或转末态",
+    "aliases": [
+      "rule.final_frame",
+      "定格格"
+    ],
+    "keywords": [
+      "定格格",
+      "照片测试",
+      "单一状态",
+      "过程语言",
+      "微微",
+      "一字一顿",
+      "边A边B",
+      "起身走到"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s3.4",
+    "domain": "prompt.shoot",
+    "label": "单镜单面：掌心与手背不能同镜同见，拆两拍分叙",
+    "aliases": [
+      "单镜单面"
+    ],
+    "keywords": [
+      "单镜单面",
+      "掌心",
+      "手背",
+      "同镜",
+      "拆两拍"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s3.5",
+    "domain": "prompt.shoot",
+    "label": "细节单条≤2个；数量+形态+状态写全；视觉强度词加限定",
+    "aliases": [
+      "细节单条"
+    ],
+    "keywords": [
+      "细节单条",
+      "≤2",
+      "数量",
+      "形态",
+      "状态",
+      "淡淡的红",
+      "发红",
+      "齿痕"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s3.6",
+    "domain": "prompt.shoot",
+    "label": "声音事件按序列写：先存在→再骤停；画面文本与音效标签可重复保序",
+    "aliases": [
+      "prompt.audio.rules"
+    ],
+    "keywords": [
+      "声音事件",
+      "先存在",
+      "骤停",
+      "音效标签",
+      "序列",
+      "重复保序"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s3.7",
+    "domain": "prompt.shoot",
+    "label": "灯亮三节拍：骤亮→过曝全白→恢复→显轮廓颜色",
+    "aliases": [
+      "灯亮三节拍"
+    ],
+    "keywords": [
+      "灯亮",
+      "三节拍",
+      "骤亮",
+      "过曝",
+      "全白",
+      "轮廓",
+      "颜色"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s4.1",
+    "domain": "prompt.image",
+    "label": "第4格＝本组末拍定格（硬规则），首末两态可微差区分",
+    "aliases": [
+      "rule.storyboard.frame4_requirement",
+      "rule.video_prompt.final_frame",
+      "第4格"
+    ],
+    "keywords": [
+      "第4格",
+      "末拍",
+      "定格",
+      "留白",
+      "嘴微张",
+      "嘴闭合",
+      "硬规则"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s4.2",
+    "domain": "prompt.image",
+    "label": "图片格＝视频对应段定格，两列状态必须对齐",
+    "aliases": [
+      "两列对齐"
+    ],
+    "keywords": [
+      "图片格",
+      "视频对应段",
+      "两列对齐",
+      "转头",
+      "状态一致"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s4.3",
+    "domain": "prompt.image",
+    "label": "姿态逐格显式（缺省＝站姿）；背景人物剪影化",
+    "aliases": [
+      "姿态逐格"
+    ],
+    "keywords": [
+      "姿态",
+      "坐姿",
+      "站姿",
+      "背景人物",
+      "剪影",
+      "轮廓"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s4.4",
+    "domain": "prompt.image",
+    "label": "一致性锁四件事：格数版式/场景光源/人物服装/姿态链",
+    "aliases": [
+      "一致性锁"
+    ],
+    "keywords": [
+      "一致性",
+      "格数版式",
+      "场景光源",
+      "服装",
+      "姿态链",
+      "锁四件事"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s4.5",
+    "domain": "prompt.image",
+    "label": "双视图不堆场景行：视图写在分格行开头，场景行只留环境描述",
+    "aliases": [
+      "双视图"
+    ],
+    "keywords": [
+      "双视图",
+      "场景行",
+      "视图",
+      "分格行",
+      "互不串用"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s4.6",
+    "domain": "prompt.image",
+    "label": "面板编号必须连续1-4，与选格镜号解耦",
+    "aliases": [
+      "面板编号"
+    ],
+    "keywords": [
+      "面板编号",
+      "连续1-4",
+      "镜号",
+      "跳号",
+      "照抄"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s4.7",
+    "domain": "prompt.image",
+    "label": "手部/局部细节分格，同镜单面纪律照用",
+    "aliases": [
+      "局部细节分格"
+    ],
+    "keywords": [
+      "手部",
+      "局部细节",
+      "分格",
+      "单面"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s5.1",
+    "domain": "prompt.reference",
+    "label": "参考图已有信息文字不赘述（水管位置、金属边以图为准）",
+    "aliases": [
+      "参考图不赘述"
+    ],
+    "keywords": [
+      "参考图",
+      "不赘述",
+      "水管位置",
+      "金属边",
+      "以图为准"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s5.2",
+    "domain": "prompt.reference",
+    "label": "水管位置正典＝雨林口右边下面；提及时用『以参考图为准』锚定",
+    "aliases": [
+      "ep2.wall_root.pipe_position",
+      "prompt.scene.pipe_position",
+      "水管位置"
+    ],
+    "keywords": [
+      "水管",
+      "雨林口",
+      "右边",
+      "下面",
+      "以参考图为准",
+      "锚定"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s5.3",
+    "domain": "prompt.reference",
+    "label": "管鼓声非必要不出现；管声 token 不补、直接删",
+    "aliases": [
+      "rule.audio.v1_pipe_sound",
+      "ep2.g8_5.0_9.drum_sound",
+      "管鼓声"
+    ],
+    "keywords": [
+      "管鼓声",
+      "管声",
+      "鼓声",
+      "token",
+      "非必要",
+      "不出现",
+      "删除"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s5.4",
+    "domain": "prompt.reference",
+    "label": "提示词不得引用设定表格，服装写内容",
+    "aliases": [
+      "不引设定表"
+    ],
+    "keywords": [
+      "设定表格",
+      "衣着表",
+      "表号",
+      "v1.12",
+      "服装内容"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s5.5",
+    "domain": "prompt.reference",
+    "label": "用户更换参考图后，核对旧文字描述是否与新图冲突",
+    "aliases": [
+      "换图核对"
+    ],
+    "keywords": [
+      "更换参考图",
+      "旧描述",
+      "冲突",
+      "新图",
+      "灯球亮点"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s5.6",
+    "domain": "prompt.reference",
+    "label": "单字实体词（墙/门/堆/管）必须拆成可见结构",
+    "aliases": [
+      "ep2.wall_root.scheme_a",
+      "单字实体词"
+    ],
+    "keywords": [
+      "单字实体词",
+      "墙根",
+      "玻璃墙",
+      "竖向金属框",
+      "门洞",
+      "补世界知识"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s6.1",
+    "domain": "prompt.audit",
+    "label": "外部审计定位：批前人工筛；台词/事实带行号最值钱；结构性错误准",
+    "aliases": [
+      "审计定位"
+    ],
+    "keywords": [
+      "外部审计",
+      "批前筛",
+      "行号",
+      "台词核对",
+      "结构性错误",
+      "定位"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s6.2",
+    "domain": "prompt.audit",
+    "label": "审计盲区＝模型可生成性/镜头物理层，约1/3-1/2 可改点在其视野外",
+    "aliases": [
+      "审计盲区"
+    ],
+    "keywords": [
+      "盲区",
+      "可生成性",
+      "镜头物理",
+      "视野外",
+      "1/3",
+      "1/2"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s6.3",
+    "domain": "prompt.audit",
+    "label": "严重级照单收；中轻级只当线索；建议按最新正典重筛",
+    "aliases": [
+      "审计用法"
+    ],
+    "keywords": [
+      "严重级",
+      "照单收",
+      "中轻级",
+      "线索",
+      "重筛",
+      "含糊措辞"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s6.4",
+    "domain": "prompt.audit",
+    "label": "每轮审计前把最新正典喂进共用说明",
+    "aliases": [
+      "审计喂正典"
+    ],
+    "keywords": [
+      "审计前",
+      "正典",
+      "共用说明",
+      "假警报",
+      "图库清单"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s6.5",
+    "domain": "prompt.audit",
+    "label": "审计员口径会漂，跨镜一致性由主会话统一定",
+    "aliases": [
+      "审计口径"
+    ],
+    "keywords": [
+      "审计员",
+      "口径",
+      "漂移",
+      "跨镜一致性",
+      "主会话"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s7.1",
+    "domain": "prompt.engine",
+    "label": "写回后跑 校验_分镜.py；机检不覆盖图片列与可拍性",
+    "aliases": [
+      "机检纪律"
+    ],
+    "keywords": [
+      "校验_分镜.py",
+      "机检",
+      "裸代词",
+      "他",
+      "图片列",
+      "可拍性",
+      "人工"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s7.2",
+    "domain": "prompt.engine",
+    "label": "python 复杂逻辑落 .py 文件；-c 含中文引号必炸",
+    "aliases": [
+      "python 纪律"
+    ],
+    "keywords": [
+      "python",
+      ".py",
+      "中文引号",
+      "-c",
+      "命令行"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s7.3",
+    "domain": "prompt.engine",
+    "label": "修改前备份，绝不删文件；定位次数断言＝1，FAIL 熔断不写回",
+    "aliases": [
+      "备份与断言"
+    ],
+    "keywords": [
+      "备份",
+      "不删文件",
+      "断言",
+      "定位次数",
+      "熔断",
+      "FAIL",
+      "不写回"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s7.4",
+    "domain": "prompt.engine",
+    "label": "记忆服务时断时续：capture 失败重试一次，再失败落当日备忘并告知未入库",
+    "aliases": [
+      "capture 容错"
+    ],
+    "keywords": [
+      "capture 失败",
+      "重试",
+      "备忘文件",
+      "未入库",
+      "时断时续"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s8.1",
+    "domain": "prompt.redline",
+    "label": "台词＝小说原文一字不改；被动作隔开的两句不拼进同一时间窗",
+    "aliases": [
+      "台词红线"
+    ],
+    "keywords": [
+      "台词",
+      "一字不改",
+      "原文",
+      "删减不改字",
+      "时间窗",
+      "隔开"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s8.2",
+    "domain": "prompt.redline",
+    "label": "desc/图片格与原文≥10连续汉字照抄＝必改",
+    "aliases": [
+      "照抄红线"
+    ],
+    "keywords": [
+      "≥10连续汉字",
+      "照抄",
+      "desc",
+      "图片格",
+      "文案列",
+      "复制"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s8.3",
+    "domain": "prompt.redline",
+    "label": "组数、行结构、文案列不许变",
+    "aliases": [
+      "结构红线"
+    ],
+    "keywords": [
+      "组数",
+      "行结构",
+      "文案列",
+      "不许变"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s9.1",
+    "domain": "prompt.ep2",
+    "label": "空间基准禁完成态：写起始态＋显式声明『N秒起…』",
+    "aliases": [
+      "空间基准完成态",
+      "ep2.space_benchmark"
+    ],
+    "keywords": [
+      "空间基准",
+      "完成态",
+      "已凑到跟前",
+      "俯看着",
+      "起始态",
+      "N秒起",
+      "组17",
+      "完成态改起始态"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s9.2",
+    "domain": "prompt.ep2",
+    "label": "跨组姿态过渡要写全动词（蹲→站补『站起身』）",
+    "aliases": [
+      "跨组姿态过渡"
+    ],
+    "keywords": [
+      "姿态过渡",
+      "猛地停步",
+      "站起身",
+      "蹲",
+      "站",
+      "组19",
+      "组20"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s9.3",
+    "domain": "prompt.ep2",
+    "label": "队伍手性（左右镜像）跨组连续，优先对齐手性",
+    "aliases": [
+      "队伍手性",
+      "手性连续"
+    ],
+    "keywords": [
+      "手性",
+      "左右镜像",
+      "整队翻转",
+      "苏念左",
+      "陈屿中",
+      "林深右",
+      "组15",
+      "组16",
+      "手性对齐",
+      "镜面对齐",
+      "队形"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s9.4",
+    "domain": "prompt.ep2",
+    "label": "『人名+的+身体部位』不是图库资产，@只挂人名",
+    "aliases": [
+      "人名部位"
+    ],
+    "keywords": [
+      "人名+的+身体部位",
+      "手腕",
+      "皮肤没有红",
+      "@苏念",
+      "部位转文字",
+      "图库资产"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s9.5",
+    "domain": "prompt.ep2",
+    "label": "道具@全板全挂：格内@过一次不豁免其余格",
+    "aliases": [
+      "道具@全挂"
+    ],
+    "keywords": [
+      "道具@",
+      "全板全挂",
+      "格1",
+      "格2",
+      "兽骨",
+      "脱落",
+      "【人物】",
+      "全板"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s9.6",
+    "domain": "prompt.ep2",
+    "label": "无静态视觉残留的动作过不了定格格照片测试，改可持末态",
+    "aliases": [
+      "可持末态"
+    ],
+    "keywords": [
+      "咽了口唾沫",
+      "嚼",
+      "凑过来看",
+      "可持末态",
+      "定格格",
+      "照片测试",
+      "嫩蕨",
+      "嫩茎"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s9.7",
+    "domain": "prompt.ep2",
+    "label": "连续三动作（递→接→插）进定格格只留末态",
+    "aliases": [
+      "三动作留末态"
+    ],
+    "keywords": [
+      "递",
+      "接",
+      "插",
+      "末态",
+      "两根@兽骨",
+      "裤腰",
+      "骨尾"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s9.8",
+    "domain": "prompt.ep2",
+    "label": "迭代过程词（一颗一颗/一下一下）→分拍",
+    "aliases": [
+      "迭代过程分拍"
+    ],
+    "keywords": [
+      "一颗一颗",
+      "一下一下",
+      "分拍",
+      "果核",
+      "掌心",
+      "再咬一颗"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s9.9",
+    "domain": "prompt.ep2",
+    "label": "数量词与原文对齐，原文后置细节不前置",
+    "aliases": [
+      "数量词对齐"
+    ],
+    "keywords": [
+      "一把蕨",
+      "一捆",
+      "数量词",
+      "后置细节",
+      "抓得指节发白",
+      "锚点"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s9.10",
+    "domain": "prompt.ep2",
+    "label": "台词前缀演出标注与声线锁定冲突时以声线锁定为准",
+    "aliases": [
+      "台词前缀"
+    ],
+    "keywords": [
+      "台词前缀",
+      "用气声",
+      "舞台指示",
+      "声线锁定",
+      "删"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s9.11",
+    "domain": "prompt.ep2",
+    "label": "音效词防歧义（骨节→骨头）",
+    "aliases": [
+      "音效防歧义"
+    ],
+    "keywords": [
+      "骨节",
+      "骨头",
+      "磕树干",
+      "实响",
+      "指关节",
+      "歧义"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s9.12",
+    "domain": "prompt.ep2",
+    "label": "服装细节按衣着表逐字补齐，只写内容不引表号",
+    "aliases": [
+      "服装细节"
+    ],
+    "keywords": [
+      "服装细节",
+      "袖子推到小臂",
+      "黑色高帮战术靴",
+      "深色高帮篮球鞋",
+      "袖口",
+      "鞋面",
+      "衣着表",
+      "衣着锚点"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s9.13",
+    "domain": "prompt.ep2",
+    "label": "审计的跨组提示也要登记进交接清单",
+    "aliases": [
+      "跨组交接清单"
+    ],
+    "keywords": [
+      "跨组提示",
+      "交接清单",
+      "下游缺口",
+      "你自己吃",
+      "无镜头承接",
+      "登记",
+      "交接"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s9.14",
+    "domain": "prompt.ep2",
+    "label": "用词选大众常用词，方言词不入提示词",
+    "aliases": [
+      "大众用词"
+    ],
+    "keywords": [
+      "大众常用词",
+      "方言词",
+      "磕了一下",
+      "敲了一下",
+      "腕子",
+      "手腕",
+      "树干磕",
+      "大众用词"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s9.15",
+    "domain": "prompt.ep2",
+    "label": "结果物入掌/落地的路径写全",
+    "aliases": [
+      "结果物路径"
+    ],
+    "keywords": [
+      "结果物",
+      "入掌",
+      "落地",
+      "路径",
+      "果核落进掌心",
+      "吐进掌心",
+      "动作",
+      "落入路径",
+      "吐入",
+      "落入"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s9.16",
+    "domain": "prompt.ep2",
+    "label": "『已经＋动词』完成态叙述禁入视频/图片提示词",
+    "aliases": [
+      "完成态叙述"
+    ],
+    "keywords": [
+      "已经+动词",
+      "完成态",
+      "已经吃过五根",
+      "可见证据",
+      "脚边撂着",
+      "掰秃的嫩茎",
+      "已经吃了五根"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s9.17",
+    "domain": "prompt.ep2",
+    "label": "惯用手势拆成可见组件（手掌朝向＋运动方向）",
+    "aliases": [
+      "手势拆组件"
+    ],
+    "keywords": [
+      "举起手往下压",
+      "抬手齐肩",
+      "掌心朝下",
+      "手掌朝向",
+      "运动方向",
+      "猛地停步",
+      "往下压"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s9.18",
+    "domain": "prompt.ep2",
+    "label": "跨组道具链补连续性锚，特写不抢镜",
+    "aliases": [
+      "道具连续性锚"
+    ],
+    "keywords": [
+      "道具链",
+      "连续性锚",
+      "金属管_裸管",
+      "别在腰后",
+      "移动转场",
+      "放手边",
+      "特写"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s9.19",
+    "domain": "prompt.ep2",
+    "label": "整改批量后跑旧字段残留扫描（全段入选句）",
+    "aliases": [
+      "旧字段残留扫描"
+    ],
+    "keywords": [
+      "旧字段",
+      "残留扫描",
+      "选格说明",
+      "全段入选",
+      "grep",
+      "组16",
+      "组18",
+      "组19",
+      "组20"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s9.20",
+    "domain": "prompt.ep2",
+    "label": "『选格说明』带指令变体不可盲删，先迁指令再删字段",
+    "aliases": [
+      "字段迁移"
+    ],
+    "keywords": [
+      "选格说明",
+      "带指令变体",
+      "暗场",
+      "只画剪影",
+      "迁移",
+      "场景/人物行",
+      "选格说明迁移",
+      "字段迁移",
+      "带指令"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prompt.audit.rule.s9.21",
+    "domain": "prompt.ep2",
+    "label": "用户授权的台词通俗化例外必须显式登记",
+    "aliases": [
+      "台词通俗化例外"
+    ],
+    "keywords": [
+      "台词通俗化",
+      "例外登记",
+      "集/组/原句/新句",
+      "改字误判",
+      "回滚",
+      "试吗",
+      "看灯灭不灭",
+      "原句/新句"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "story.event.progress",
+    "domain": "story",
+    "label": "剧集/组进度与完成情况（状态自相矛盾需裁决）",
+    "aliases": [
+      "pipeline.ep2.g11_15.status",
+      "ep2.g11_15.status",
+      "组进度"
+    ],
+    "keywords": [
+      "组11-15",
+      "五组",
+      "已完成",
+      "待处理",
+      "进度",
+      "完成情况",
+      "待验收"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "story.plot.change",
+    "domain": "story",
+    "label": "剧情/台词/画面描述的具体变更（原句→新句）",
+    "aliases": [
+      "ep2.g9.dialogue.change",
+      "ep2.g13.dialogue.scheme_a",
+      "ep2.g15.description.water_pearl.fix",
+      "台词变更",
+      "剧情变更"
+    ],
+    "keywords": [
+      "台词",
+      "改为",
+      "原句",
+      "新句",
+      "我睡",
+      "我先睡了",
+      "你守家",
+      "水珠",
+      "水渍",
+      "领口"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "story.anchor.character",
+    "domain": "story",
+    "label": "人物出场/队伍/留守等剧情锚点",
+    "aliases": [
+      "story.ep2.rainforest.departure.team",
+      "出发队伍"
+    ],
+    "keywords": [
+      "出发队伍",
+      "留守",
+      "进雨林",
+      "三人",
+      "苏念",
+      "林深",
+      "陈屿",
+      "顾野"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "story.spatial.continuity",
+    "domain": "story",
+    "label": "跨组空间/左右手性连续性问题",
+    "aliases": [
+      "pipeline.ep2.g16.spatial.mirror",
+      "ep2.g16.spatial_flip.warning",
+      "组16空间翻转"
+    ],
+    "keywords": [
+      "组16",
+      "镜像",
+      "翻转",
+      "手性",
+      "中右",
+      "最左",
+      "空间基准",
+      "队伍"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "pipeline.version",
+    "domain": "pipeline",
+    "label": "机检/工具版本与发布记录",
+    "aliases": [
+      "pipeline.ep2.version"
+    ],
+    "keywords": [
+      "v7.4",
+      "v7.3",
+      "版本",
+      "发布",
+      "机检",
+      "备份校验"
+    ],
+    "cardinality": "single"
+  },
+  {
+    "slot": "pipeline.bugfix",
+    "domain": "pipeline",
+    "label": "已修复缺陷与环境/工程事实",
+    "aliases": [
+      "pipeline.ep2.token_replace.bugfix.1"
+    ],
+    "keywords": [
+      "bug",
+      "双对拼接",
+      "@室内_对对",
+      "断言",
+      "复扫",
+      "修复",
+      "57处"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "pipeline.token_replace.method",
+    "domain": "pipeline",
+    "label": "批量替换的定位/正则方法（唯一短锚点、负向前瞻）",
+    "aliases": [
+      "pipeline.ep2.token_replace.method.1",
+      "pipeline.ep2.token_replace.regex.1"
+    ],
+    "keywords": [
+      "替换",
+      "唯一短锚点",
+      "负向前瞻",
+      "(?!_)",
+      "token",
+      "正则",
+      "@铁门_面板"
+    ],
+    "cardinality": "single"
+  },
+  {
+    "slot": "pipeline.token_replace.scope",
+    "domain": "pipeline",
+    "label": "替换范围按段落状态核查，而非仅按令牌",
+    "aliases": [
+      "pipeline.ep2.token_replace.scope.1"
+    ],
+    "keywords": [
+      "替换范围",
+      "段落状态",
+      "令牌",
+      "视图参考",
+      "批量令牌化"
+    ],
+    "cardinality": "single"
+  },
+  {
+    "slot": "work.method.spatial_continuity",
+    "domain": "work",
+    "label": "空间基准需与前后帧角色动作一致，断裂需同步修改关联组",
+    "aliases": [
+      "work_method.space_benchmark.consistency"
+    ],
+    "keywords": [
+      "空间基准",
+      "前后帧",
+      "动作断裂",
+      "同步修改",
+      "关联组"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "work.method.backup",
+    "domain": "work",
+    "label": "改前备份/按主题命名/绝不删除文件",
+    "aliases": [
+      "work.method.backup"
+    ],
+    "keywords": [
+      "备份",
+      "按主题命名",
+      "不删文件",
+      "回滚",
+      "bak-"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "work.method.verify",
+    "domain": "work",
+    "label": "写回前机检/断言/复扫",
+    "aliases": [
+      "work.method.verify"
+    ],
+    "keywords": [
+      "机检",
+      "断言",
+      "复扫",
+      "校验",
+      "FAIL",
+      "熔断"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "work.method.issue_tracking",
+    "domain": "work",
+    "label": "问题登记与交接清单",
+    "aliases": [
+      "work.method.issue_tracking"
+    ],
+    "keywords": [
+      "交接清单",
+      "登记",
+      "跨组提示",
+      "下游缺口",
+      "防忘"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "work.task.todo",
+    "domain": "work_task",
+    "label": "待办任务与批量待处理项",
+    "aliases": [
+      "work.task.todo",
+      "todo"
+    ],
+    "keywords": [
+      "待办",
+      "待处理",
+      "下一批",
+      "TODO",
+      "批量",
+      "未完成"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "work.fact.environment",
+    "domain": "work_fact",
+    "label": "软件版本/运行依赖/文件结构等环境事实",
+    "aliases": [
+      "work.fact.environment"
+    ],
+    "keywords": [
+      "软件版本",
+      "运行依赖",
+      "文件结构",
+      "环境",
+      "目录",
+      "本地部署"
+    ],
+    "cardinality": "single"
+  },
+  {
+    "slot": "work.fact.channel",
+    "domain": "work_fact",
+    "label": "工具/渠道选择（MCP gpt_image / seedream）",
+    "aliases": [
+      "rule.tool.channel"
+    ],
+    "keywords": [
+      "gpt_image",
+      "seedream",
+      "渠道",
+      "MCP",
+      "弃用",
+      "工具选择"
+    ],
+    "cardinality": "single"
+  },
+  {
+    "slot": "persona.style",
+    "domain": "persona",
+    "label": "用户风格/表达偏好",
+    "aliases": [
+      "persona.style"
+    ],
+    "keywords": [
+      "偏好",
+      "风格",
+      "习惯",
+      "用词",
+      "表达",
+      "口味"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "persona.standard",
+    "domain": "persona",
+    "label": "用户验收标准与底线",
+    "aliases": [
+      "persona.standard"
+    ],
+    "keywords": [
+      "验收",
+      "标准",
+      "底线",
+      "不可违反",
+      "要求",
+      "必须"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "voice.canon.dialogue_prefix",
+    "domain": "voice",
+    "label": "台词前缀演出标注以声线锁定为准",
+    "aliases": [
+      "voice.canon.dialogue_prefix"
+    ],
+    "keywords": [
+      "台词前缀",
+      "气声",
+      "舞台指示",
+      "声线锁定",
+      "演出标注"
+    ],
+    "cardinality": "single"
+  },
+  {
+    "slot": "render.state_graph",
+    "domain": "render",
+    "label": "人物状态图生成法：基准图母版，每次只改一个变量",
+    "aliases": [
+      "render.state_graph.generation"
+    ],
+    "keywords": [
+      "状态图",
+      "基准图",
+      "母版",
+      "状态变量",
+      "2-3步",
+      "重新生成"
+    ],
+    "cardinality": "single"
+  },
+  {
+    "slot": "render.prompt_anchor",
+    "domain": "render",
+    "label": "提示词锚点/模板与场景行人物行复用",
+    "aliases": [
+      "render.prompt_anchor"
+    ],
+    "keywords": [
+      "锚点",
+      "模板",
+      "场景行",
+      "人物行",
+      "复用"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prop.backpack",
+    "domain": "prop",
+    "label": "顾野背包内容与装备清单",
+    "aliases": [
+      "prop.backpack.guye.content",
+      "背包"
+    ],
+    "keywords": [
+      "背包",
+      "头灯",
+      "伞绳",
+      "备用水壶",
+      "急救包",
+      "燧石",
+      "苔藓",
+      "露营"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prop.continuity",
+    "domain": "prop",
+    "label": "道具跨组连续性/持法与特写锚",
+    "aliases": [
+      "prop.continuity"
+    ],
+    "keywords": [
+      "道具",
+      "连续性",
+      "持法",
+      "特写",
+      "腰后",
+      "别在"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "prop.asset_at",
+    "domain": "prop",
+    "label": "@ 资产挂载规则（人物/道具/全板）",
+    "aliases": [
+      "prop.asset_at"
+    ],
+    "keywords": [
+      "@",
+      "资产",
+      "图库",
+      "全板",
+      "挂载",
+      "道具@"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "production.video.anchor",
+    "domain": "production",
+    "label": "视频锚点：睡位/墙根/过渡段覆盖",
+    "aliases": [
+      "production.video.anchor.sleep_position",
+      "ep2.sleep_position.unified",
+      "睡位统一"
+    ],
+    "keywords": [
+      "睡位",
+      "锚定",
+      "过渡",
+      "墙根",
+      "竖向金属框",
+      "沙漠口左边",
+      "漂移"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "production.image.channel",
+    "domain": "production",
+    "label": "图片/视频生成渠道与参数",
+    "aliases": [
+      "production.image.channel"
+    ],
+    "keywords": [
+      "渠道",
+      "参数",
+      "gpt_image",
+      "生成",
+      "质量",
+      "quality93"
+    ],
+    "cardinality": "single"
+  },
+  {
+    "slot": "instruction.process_constraint",
+    "domain": "instruction",
+    "label": "流程约束与禁令（不重启/不删除/不批跳）",
+    "aliases": [
+      "instruction.process_constraint"
+    ],
+    "keywords": [
+      "不删除",
+      "不重启",
+      "禁止",
+      "约束",
+      "不批跳",
+      "只能"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "misc.other",
+    "domain": "misc",
+    "label": "未归类（仅兜底，不主动选）",
+    "aliases": [],
+    "keywords": [],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "work.method.prompt_review",
+    "domain": "work",
+    "label": "审核提示词/分镜审查任务书/外部AI窗口/台词检查提示词",
+    "aliases": [
+      "work.method.general",
+      "审核提示词"
+    ],
+    "keywords": [
+      "审核提示词",
+      "任务书",
+      "14维度",
+      "外部AI",
+      "新窗口",
+      "台词检查",
+      "复用"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "work.method.context_snapshot",
+    "domain": "work",
+    "label": "八节上下文快照/新会话接手流程/进度日志更新",
+    "aliases": [],
+    "keywords": [
+      "上下文快照",
+      "八节",
+      "新会话",
+      "接手",
+      "recall",
+      "进度日志",
+      "第六节"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "work.method.anchor_rule",
+    "domain": "work",
+    "label": "锚点只写当轮状态（表情/生效动作/动作锁），不复述座位朝向",
+    "aliases": [
+      "锚点分工"
+    ],
+    "keywords": [
+      "锚点",
+      "当轮状态",
+      "表情",
+      "动作锁",
+      "不复述座位"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "work.method.visible_result",
+    "domain": "work",
+    "label": "完成态/抽象计数转为可见证据；定格末态写可见结果",
+    "aliases": [],
+    "keywords": [
+      "完成态",
+      "可见证据",
+      "可见结果",
+      "湿痕",
+      "印子",
+      "齿痕",
+      "抽象计数",
+      "定格末态"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "work.method.sop",
+    "domain": "work",
+    "label": "其余可复用工作方法（批量/拆分/验证顺序）",
+    "aliases": [],
+    "keywords": [
+      "批量",
+      "拆分",
+      "验证顺序",
+      "流程"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "pipeline.group.check.result",
+    "domain": "pipeline",
+    "label": "机检结果（N 组 N 问题/无问题/无遗留）",
+    "aliases": [],
+    "keywords": [
+      "机检",
+      "无问题",
+      "无遗留",
+      "0问题",
+      "清零"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "pipeline.group.fix.landed",
+    "domain": "pipeline",
+    "label": "批量修改落地与收敛（N 处/快照版本/字段清零）",
+    "aliases": [],
+    "keywords": [
+      "修改落地",
+      "36处",
+      "57处",
+      "收敛",
+      "快照更新",
+      "csv.v3",
+      "清零"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "pipeline.group.check.rejected",
+    "domain": "pipeline",
+    "label": "审改驳回项/未落地清单",
+    "aliases": [
+      "ep2.g11_15.review.rejection_items"
+    ],
+    "keywords": [
+      "驳回项",
+      "未落地",
+      "回填",
+      "系统性未添加",
+      "待处理项"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "instruction.user_priority",
+    "domain": "instruction",
+    "label": "机检规则与用户规则冲突时用户优先，待机检升级批次处理",
+    "aliases": [],
+    "keywords": [
+      "机检规则",
+      "用户规则",
+      "冲突",
+      "用户优先",
+      "升级批次"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "instruction.pending_keep",
+    "domain": "instruction",
+    "label": "需用户后续处理的文案保留不动",
+    "aliases": [],
+    "keywords": [
+      "后续处理",
+      "文案保留",
+      "保留不动",
+      "待用户"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "instruction.reference_change",
+    "domain": "instruction",
+    "label": "参考图更换指令（旧图→新图）",
+    "aliases": [],
+    "keywords": [
+      "参考图",
+      "更换",
+      "对沙漠口",
+      "对雨林口"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "instruction.voice_policy",
+    "domain": "instruction",
+    "label": "角色配音不补充原则",
+    "aliases": [],
+    "keywords": [
+      "配音",
+      "不补充",
+      "推翻重做",
+      "既定原则"
+    ],
+    "cardinality": "multi"
+  },
+  {
+    "slot": "voice.canon.tone.guye",
+    "domain": "voice",
+    "label": "顾野声线（基频/记忆点/音色）",
+    "aliases": [],
+    "keywords": [
+      "顾野",
+      "113Hz",
+      "沉",
+      "低音"
+    ],
+    "cardinality": "single"
+  },
+  {
+    "slot": "voice.canon.tone.sunian",
+    "domain": "voice",
+    "label": "苏念声线（基频/记忆点/音色/语速）",
+    "aliases": [],
+    "keywords": [
+      "苏念",
+      "229Hz",
+      "冷",
+      "清冷",
+      "语速",
+      "3.85"
+    ],
+    "cardinality": "single"
+  },
+  {
+    "slot": "voice.canon.tone.linshen",
+    "domain": "voice",
+    "label": "林深声线（基频/记忆点/音色）",
+    "aliases": [],
+    "keywords": [
+      "林深",
+      "176Hz",
+      "累",
+      "疲惫",
+      "克制"
+    ],
+    "cardinality": "single"
+  },
+  {
+    "slot": "voice.canon.tone.chenyu",
+    "domain": "voice",
+    "label": "陈屿声线（基频/记忆点/音色）",
+    "aliases": [],
+    "keywords": [
+      "陈屿",
+      "145Hz",
+      "亮",
+      "明亮",
+      "冲动"
+    ],
+    "cardinality": "single"
+  },
+  {
+    "slot": "voice.canon.ai_taste",
+    "domain": "voice",
+    "label": "台词AI味/声线串味排查",
+    "aliases": [],
+    "keywords": [
+      "AI味",
+      "串味",
+      "声线检查"
+    ],
+    "cardinality": "single"
+  },
+  {
+    "slot": "render.csv.shape",
+    "domain": "render",
+    "label": "CSV 结构：40行6列/utf-8-sig/换行\\n",
+    "aliases": [],
+    "keywords": [
+      "40行6列",
+      "utf-8-sig",
+      "BOM",
+      "换行",
+      "编码"
+    ],
+    "cardinality": "single"
+  },
+  {
+    "slot": "render.csv.video_ratio",
+    "domain": "render",
+    "label": "视频比例行 16:9",
+    "aliases": [],
+    "keywords": [
+      "16:9",
+      "视频比例",
+      "时长行"
+    ],
+    "cardinality": "single"
+  },
+  {
+    "slot": "render.csv.dialogue_format",
+    "domain": "render",
+    "label": "台词行格式：角色名（台词）：",
+    "aliases": [],
+    "keywords": [
+      "台词行",
+      "角色名（台词）",
+      "格式"
+    ],
+    "cardinality": "single"
+  },
+  {
+    "slot": "render.csv.wordcount",
+    "domain": "render",
+    "label": "字数统计口径：去空白含标点/utf-8-sig无BOM",
+    "aliases": [],
+    "keywords": [
+      "字数统计",
+      "去空白",
+      "含标点",
+      "无BOM"
+    ],
+    "cardinality": "single"
+  }
+]

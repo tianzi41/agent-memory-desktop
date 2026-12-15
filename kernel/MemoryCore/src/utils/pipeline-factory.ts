@@ -18,6 +18,7 @@ import { MemoryPipelineManager } from "./pipeline-manager.js";
 import type { L2Runner, L3Runner } from "./pipeline-manager.js";
 import { SessionFilter } from "./session-filter.js";
 import { extractL1Memories } from "../core/record/l1-extractor.js";
+import { L1BacklogStore } from "../core/record/l1-backlog.js";
 import { readConversationMessagesGroupedBySessionId } from "../core/conversation/l0-recorder.js";
 import type { ConversationMessage } from "../core/conversation/l0-recorder.js";
 import { CheckpointManager } from "./checkpoint.js";
@@ -88,6 +89,11 @@ const TAG = "[memory-tdai] [pipeline-factory]";
 // under backlog, but zero data loss.
 export const L1_BATCH_PROCESS = 10;
 export const L1_BATCH_QUERY = L1_BATCH_PROCESS * 2;
+
+/** 低于该消息数的空提取按合法空处理（寒暄/短对话），不进入积压重试。 */
+const L1_SOFT_EMPTY_MIN_MESSAGES = 4;
+/** 可疑空最多自动重试次数；超过后接受为合法空并留档，避免死循环。 */
+const L1_EMPTY_MAX_RETRIES = 3;
 
 function supportsProfileSyncWrite(store?: IMemoryStore): boolean {
   return !!(store?.syncProfiles || store?.deleteProfiles);
@@ -411,6 +417,8 @@ export function createL1Runner(opts: {
   profileScopes: string[];
   /** 本批中提炼瞬态失败（LLM 输出异常）的组数；>0 时 cursor 未推进，下轮重试。 */
   transientFailures: number;
+  /** 需要退避多久再重试（毫秒）；未推进 cursor 时给出，供调度器安排下一轮。 */
+  retryAfterMs?: number;
 }> {
   const { pluginDataDir, cfg, openclawConfig, vectorStore, embeddingService, logger, getInstanceId, llmRunner, storage, checkpointLock } = opts;
   const config = openclawConfig as Record<string, unknown> | undefined;
@@ -424,6 +432,11 @@ export function createL1Runner(opts: {
     const checkpoint = new CheckpointManager(pluginDataDir, logger, storage, checkpointLock);
     const cp = await checkpoint.read();
     const runnerState = checkpoint.getRunnerState(cp, sessionKey);
+
+    // L1 积压账本：失败/可疑空批次落盘，游标不越过未处理区间。
+    const backlog = new L1BacklogStore(pluginDataDir, logger);
+    let batchIds: string[] = [];
+    let batchMaxMs = 0;
 
     logger.info(
       `${TAG} [l1] Session ${sessionKey}: l1_cursor=${runnerState.last_l1_cursor || "(start)"}`,
@@ -531,6 +544,8 @@ export function createL1Runner(opts: {
         }
       }
       const processed = flat.slice(0, sliceEnd);
+      batchIds = processed.map((m) => m.id);
+      batchMaxMs = processed.reduce((mx, m) => Math.max(mx, m.recordedAtMs), 0);
 
       // ── Step 3: re-group sliced messages by isolation tuple + sessionId (chronological within each group) ──
       const groupMap = new Map<string, { sessionId: string; teamId?: string; taskId?: string; userId: string; agentId: string; messages: ConversationMessage[] }>();
@@ -592,6 +607,7 @@ export function createL1Runner(opts: {
       let totalStored = 0;
       let transientFailures = 0;
       let lastSceneName: string | undefined;
+      const emptyReasons: string[] = [];
       const profileScopes = new Set<string>();
       const l1PromptTargets = groups.map((group) => ({
         teamId: group.teamId,
@@ -639,6 +655,9 @@ export function createL1Runner(opts: {
 
         totalExtracted += l1Result.extractedCount;
         totalStored += l1Result.storedCount;
+        if (l1Result.extractedCount === 0 && l1Result.emptyReason !== undefined) {
+          emptyReasons.push(l1Result.emptyReason);
+        }
         // orphan-fix：瞬态失败（LLM 输出被截断/格式错/调用异常）不计入
         // 合法空——empty_scenes 是 LLM 确实认为无可提炼，照常推进 cursor。
         if (
@@ -671,23 +690,101 @@ export function createL1Runner(opts: {
       //
       // orphan-fix：任一组瞬态失败（emptyReason ∈ no_json/parse_fail/not_array/
       // llm_error，重试已耗尽）时**不推进 cursor**——旧版无条件前移，失败组的
-      // L0 记录永远滞留（10-05/10-11 两次孤儿事故根因）。下一轮 idle 计时器
-      // 从旧 cursor 重跑，已存储的组由 batchDedup 去重跳过。合法空
-      // （empty_scenes）照常推进。
+      // L0 记录永远滞留（10-05/10-11 两次孤儿事故根因）。
+      //
+      // 2026-12-09 加固：`empty_scenes` 不再无条件当合法空。LLM 在故障恢复期
+      // 可能返回"有 scene、无 memory"的合法 JSON（11-44-26 事故：10 条 L0 被
+      // 一次性推过游标）。批次达到 4 条消息仍 0 提炼时视为可疑空：
+      //   - 不推进 cursor，写入持久化积压账本并退避重试（最多 3 次）；
+      //   - 3 次仍空才接受为合法空并留档 accepted_empty，避免死循环。
+      const fromCursor = runnerState.last_l1_cursor || 0;
+      const softEmptySuspicious =
+        totalExtracted === 0 && transientFailures === 0 && processed.length >= L1_SOFT_EMPTY_MIN_MESSAGES;
+      let retryAfterMs: number | undefined;
+      const retryDelayOf = (nextRetryAt: string | null): number | undefined => {
+        if (!nextRetryAt) return undefined;
+        const t = Date.parse(nextRetryAt);
+        return Number.isFinite(t) ? Math.max(0, t - Date.now()) : undefined;
+      };
+
       if (transientFailures > 0) {
+        const reason = emptyReasons.find((r) => r !== "empty_scenes") ?? "llm_error";
+        const entry = await backlog.recordAttempt({
+          sessionKey,
+          fromCursor,
+          toCursor: maxRecordedAtMs,
+          messageIds: batchIds,
+          messageCount: processed.length,
+          reason,
+          lastError: `transient extraction failure: ${emptyReasons.join(",") || "unknown"}`,
+        });
+        retryAfterMs = retryDelayOf(entry.next_retry_at);
         logger.warn(
-          `${TAG} [l1] ${transientFailures}/${groups.length} 组瞬态失败，cursor 保持 ${runnerState.last_l1_cursor || "(start)"} 不前移，下轮重试同一批 L0`,
+          `${TAG} [l1] ${transientFailures}/${groups.length} 组瞬态失败，cursor 保持 ${fromCursor || "(start)"} 不前移，` +
+          `已写入积压账本（第 ${entry.attempts} 次，${entry.status === "stalled" ? "等待新触发" : `约 ${Math.round((retryAfterMs ?? 0) / 1000)}s 后重试`}）`,
         );
+      } else if (softEmptySuspicious) {
+        const entry = await backlog.recordAttempt({
+          sessionKey,
+          fromCursor,
+          toCursor: maxRecordedAtMs,
+          messageIds: batchIds,
+          messageCount: processed.length,
+          reason: "empty_scenes_suspect",
+          lastError: `extracted=0 for ${processed.length} L0 messages (scenes returned but no memories)`,
+        });
+        if (entry.attempts > L1_EMPTY_MAX_RETRIES) {
+          await checkpoint.markL1ExtractionComplete(sessionKey, totalStored, maxRecordedAtMs || undefined, lastSceneName);
+          await backlog.markAcceptedEmpty(
+            sessionKey,
+            `retried ${entry.attempts} times, still 0 memories for ${processed.length} messages`,
+          );
+          logger.warn(
+            `${TAG} [l1] 可疑空重试 ${entry.attempts} 次仍为 0，按合法空推进 cursor=${maxRecordedAtMs}（已留档 accepted_empty，可人工复查）`,
+          );
+        } else {
+          retryAfterMs = retryDelayOf(entry.next_retry_at);
+          logger.warn(
+            `${TAG} [l1] 可疑空（${processed.length} 条 L0 → 0 条记忆），cursor 保持 ${fromCursor || "(start)"} 不前移，` +
+            `已写入积压账本（第 ${entry.attempts}/${L1_EMPTY_MAX_RETRIES} 次重试）`,
+          );
+        }
       } else {
         await checkpoint.markL1ExtractionComplete(sessionKey, totalStored, maxRecordedAtMs || undefined, lastSceneName);
+        await backlog.markResolved(sessionKey, `extracted=${totalExtracted}, stored=${totalStored}`);
       }
       logger.info(
         `${TAG} [l1] L1 complete: extracted=${totalExtracted}, stored=${totalStored}, transientFailures=${transientFailures} (${groups.length} group(s))`,
       );
 
-      return { processedCount: totalMessages, storedCount: totalStored, hasMore, hasFullBacklog, profileScopes: Array.from(profileScopes), transientFailures };
+      return {
+        processedCount: totalMessages,
+        storedCount: totalStored,
+        hasMore,
+        hasFullBacklog,
+        profileScopes: Array.from(profileScopes),
+        transientFailures,
+        retryAfterMs,
+      };
     } catch (err) {
-      logger.error(`${TAG} [l1] L1 failed: ${err instanceof Error ? err.stack ?? err.message : String(err)}`);
+      const msg = err instanceof Error ? (err.stack ?? err.message) : String(err);
+      logger.error(`${TAG} [l1] L1 failed: ${msg}`);
+      // 抛异常同样落盘积压：避免进程重启后这段 L0 无人认领。
+      if (batchIds.length > 0) {
+        try {
+          await backlog.recordAttempt({
+            sessionKey,
+            fromCursor: runnerState.last_l1_cursor || 0,
+            toCursor: batchMaxMs,
+            messageIds: batchIds,
+            messageCount: batchIds.length,
+            reason: "exception",
+            lastError: msg,
+          });
+        } catch (recordErr) {
+          logger.warn(`${TAG} [l1] 积压账本写入失败（不影响重试）: ${String(recordErr)}`);
+        }
+      }
       throw err;
     }
   };
@@ -747,8 +844,24 @@ export function createL2Runner(opts: {
 
   return async (sessionKey: string, cursor?: string) => {
     const profileFilter = parseProfileL2Key(sessionKey);
+
+    // 游标兜底：checkpoint.pipeline_states 为空时，L2 会走 "full" 分支，
+    // 每次把全部历史重新喂给 LLM（实测单批 1438 条）。这里持久化一个
+    // profile 级游标，确保增量抽取，避免不可逆的全量重压缩。
+    const cursorDir = profileFilter ? scopedDataDir(pluginDataDir, profileFilter) : pluginDataDir;
+    let effectiveCursor = cursor;
+    if (!effectiveCursor) {
+      try {
+        const raw = await fs.promises.readFile(path.join(cursorDir, ".metadata", "l2_cursor.json"), "utf-8");
+        const parsed = JSON.parse(raw) as { updated_after?: string };
+        if (parsed.updated_after) effectiveCursor = parsed.updated_after;
+      } catch {
+        // 首次运行无游标，允许一次全量
+      }
+    }
+
     logger.debug?.(
-      `${TAG} [L2] session=${sessionKey}, profile=${profileFilter ? buildIsolationScope(profileFilter) : "(legacy-session)"}, updatedAfter=${cursor ?? "(full)"}`,
+      `${TAG} [L2] session=${sessionKey}, profile=${profileFilter ? buildIsolationScope(profileFilter) : "(legacy-session)"}, updatedAfter=${effectiveCursor ?? "(full)"}`,
     );
 
     if (!openclawConfig && !llmRunner) {
@@ -756,7 +869,23 @@ export function createL2Runner(opts: {
       return;
     }
 
-    let records: Array<{ content: string; created_at: string; id: string; updatedAt: string; teamId?: string; userId?: string; agentId?: string; sessionId?: string; taskId?: string }>;
+    let records: Array<{
+      content: string;
+      created_at: string;
+      id: string;
+      updatedAt: string;
+      teamId?: string;
+      userId?: string;
+      agentId?: string;
+      sessionId?: string;
+      taskId?: string;
+      /** L1 类型 / 优先级 / 原场景名：不再在 L2 入口丢弃。 */
+      type?: string;
+      priority?: number;
+      sceneName?: string;
+      /** L1 元数据：项目解析用 file_path（仅极少数记录存在）。 */
+      metadata?: Record<string, unknown>;
+    }>;
 
     if (vectorStore && !vectorStore.isDegraded()) {
       const { queryMemoryRecords } = await import("../core/record/l1-reader.js");
@@ -765,15 +894,15 @@ export function createL2Runner(opts: {
         userId: profileFilter.userId,
         agentId: profileFilter.agentId,
         sessionId: profileFilter.sessionId,
-        updatedAfter: cursor,
+        updatedAfter: effectiveCursor,
       } : {
         sessionKey,
-        updatedAfter: cursor,
+        updatedAfter: effectiveCursor,
       }, logger);
 
       if (memRecords.length === 0) {
         logger.debug?.(
-          `${TAG} [L2] No new L1 records since cursor (session=${sessionKey}, updatedAfter=${cursor ?? "(full)"}), skipping scene extraction`,
+          `${TAG} [L2] No new L1 records since cursor (session=${sessionKey}, updatedAfter=${effectiveCursor ?? "(full)"}), skipping scene extraction`,
         );
         return { skipped: true };
       }
@@ -792,6 +921,10 @@ export function createL2Runner(opts: {
         agentId: r.agentId,
         sessionId: r.sessionId,
         taskId: r.taskId,
+        type: r.type,
+        priority: r.priority,
+        sceneName: r.scene_name,
+        metadata: r.metadata as Record<string, unknown> | undefined,
       }));
     } else {
       throw new Error(`${TAG} [L2] VectorStore unavailable — cannot read L1 memories for scene extraction (session=${sessionKey})`);
@@ -840,6 +973,8 @@ export function createL2Runner(opts: {
         })),
         maxScenes: cfg.persona.maxScenes,
         sceneBackupCount: cfg.persona.sceneBackupCount,
+        maxSceneChars: cfg.persona.maxSceneChars,
+        enforceSceneChars: cfg.persona.enforceSceneChars,
         logger,
         instanceId,
         llmRunner,
@@ -852,6 +987,11 @@ export function createL2Runner(opts: {
         content: r.content,
         created_at: r.created_at,
         id: r.id,
+        // 方案 A：这四个字段是版本/冲突判定的依据，不能再丢。
+        sessionId: r.sessionId,
+        type: r.type,
+        priority: r.priority,
+        scene_name: r.sceneName,
       }));
 
       const preCheckpoint = new CheckpointManager(groupDataDir, logger, groupStorage, checkpointLock);
@@ -871,6 +1011,40 @@ export function createL2Runner(opts: {
         anyEmptyExtraction = true;
         logger.warn(`${TAG} [L2] Extraction produced no file changes (empty run), skipping checkpoint increment`);
         continue;
+      }
+
+      // ===== 方案 A：项目事实卡（与 scene 解耦，独立落盘） =====
+      // 只有 scene 抽取成功时才推进事实游标，避免把失败批次的 L1 标记成已处理。
+      if (cfg.facts.enabled && llmRunner) {
+        try {
+          const { runFactPipeline } = await import("../core/facts/fact-pipeline.js");
+          const factRecords = groupRecords.map((r) => ({
+            id: r.id,
+            content: r.content,
+            createdAt: r.created_at,
+            updatedAt: r.updatedAt,
+            sessionId: r.sessionId,
+            type: r.type,
+            priority: r.priority,
+            sceneName: r.sceneName,
+            metadata: r.metadata,
+          }));
+          const factResult = await runFactPipeline({
+            // 方案 A：事实账本统一落全局 projects/，与 recall 读取路径一致
+            dataDir: pluginDataDir,
+            cfg: cfg.facts,
+            records: factRecords,
+            runner: llmRunner,
+            logger,
+          });
+          logger.info?.(
+            `${TAG} [facts] ${groupScope} records=${factResult.records} resolved=${factResult.resolved} ` +
+            `unassigned=${factResult.unassigned} projects=${factResult.perProject.length}`,
+          );
+        } catch (err) {
+          // 事实层失败不得阻断 scene / L1 主流程
+          logger.warn(`${TAG} [facts] pipeline failed (non-blocking): ${String(err)}`);
+        }
       }
 
       //⚠️ 这里**不能**用 `checkpoint.write({...postState})`：
@@ -957,6 +1131,18 @@ export function createL2Runner(opts: {
     if (processedTotal > 0) {
       const latestCursor = records.reduce((latest, r) => r.updatedAt > latest ? r.updatedAt : latest, "");
       logger.debug?.(`${TAG} [L2] Extraction complete: processed=${processedTotal}, latestCursor=${latestCursor}`);
+      if (latestCursor) {
+        try {
+          await fs.promises.mkdir(path.join(cursorDir, ".metadata"), { recursive: true });
+          await fs.promises.writeFile(
+            path.join(cursorDir, ".metadata", "l2_cursor.json"),
+            JSON.stringify({ updated_after: latestCursor, updated_at: new Date().toISOString() }, null, 2),
+            "utf-8",
+          );
+        } catch (err) {
+          logger.warn?.(`${TAG} [L2] 写 l2_cursor 失败（不影响主流程）: ${String(err)}`);
+        }
+      }
       return { latestCursor: latestCursor || undefined };
     }
     if (anyEmptyExtraction) return { skipped: true };

@@ -536,6 +536,7 @@ async function callLlmExtraction(params: {
           prompt: promptForAttempt,
           systemPrompt,
           taskId: "l1-extraction",
+          stage: "l1_extract",
           timeoutMs: 300_000,
           ...traceParams,
         });
@@ -552,6 +553,7 @@ async function callLlmExtraction(params: {
           prompt: promptForAttempt,
           systemPrompt,
           taskId: "l1-extraction",
+          stage: "l1_extract",
           timeoutMs: 300_000,
           ...traceParams,
         });

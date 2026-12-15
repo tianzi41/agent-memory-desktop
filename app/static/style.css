@@ -17,6 +17,19 @@ header { display: flex; justify-content: space-between; align-items: center; pad
 .header-status { color: var(--dim); font-size: 13px; }
 .header-status.ok { color: var(--accent2); }
 .header-status.bad { color: var(--err); }
+
+/* LLM 健康告警横幅（恢复后自动隐藏） */
+.alert-bar {
+  display: flex; align-items: center; gap: 8px;
+  margin: 10px 20px 0; padding: 9px 14px;
+  border: 1px solid #b45309; border-radius: 8px;
+  background: #2a1c05; color: #fbbf24; font-size: 13px;
+}
+.alert-bar .alert-detail { color: #fcd34d; opacity: .8; font-size: 12px; }
+.alert-bar .alert-close {
+  margin-left: auto; background: transparent; border: 0;
+  color: #fbbf24; font-size: 18px; line-height: 1; cursor: pointer;
+}
 main { max-width: 860px; margin: 0 auto; padding: 28px 20px 60px; }
 .hidden { display: none !important; }
 .hint { color: var(--dim); font-size: 13px; margin: 4px 0 14px; }

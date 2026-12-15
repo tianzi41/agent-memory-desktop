@@ -160,6 +160,12 @@ export interface L1RunnerResult {
   hasMore?: boolean;
   /** True iff the over-fetch returned exactly 2N rows — drain via direct enqueue. */
   hasFullBacklog?: boolean;
+  /**
+   * 退避重试建议（毫秒）。抽取失败/可疑空时 runner 未推进游标，给出下一次
+   * 重试的最早时间；调度器据此重新武装 idle 计时器，避免积压只能等下一次
+   * 用户对话才被处理。
+   */
+  retryAfterMs?: number;
 }
 
 /** L1 runner — batch-processes buffered messages for a session. */
@@ -345,6 +351,22 @@ export class MemoryPipelineManager {
     this.recoverPendingSessions();
 
     this.logger?.info(`${TAG} Pipeline started`);
+  }
+
+  /**
+   * 恢复某个 session 的 L1 积压（进程重启 / 退避到期 / LLM 恢复时由外部调用）。
+   * 不依赖内存中的 conversation_count——runner 从持久化游标重新查询 L0。
+   */
+  resumeL1Session(sessionKey: string, delayMs = 0): void {
+    if (this.destroyed) return;
+    this.getOrCreateState(sessionKey);
+    if (delayMs > 0) {
+      const timers = this.getOrCreateTimers(sessionKey);
+      timers.l1Idle.schedule(Math.max(1_000, delayMs), () => this.onL1IdleTimeout(sessionKey));
+      this.logger?.debug?.(`${TAG} [${sessionKey}] 积压恢复已排期 ${Math.round(delayMs / 1000)}s 后执行`);
+      return;
+    }
+    this.enqueueL1(sessionKey, "idle_timeout");
   }
 
   // ============================
@@ -774,7 +796,14 @@ export class MemoryPipelineManager {
     //     the next conversation. Reuses the same idle handler — no special
     //     drain semantics, just a normal idle re-trigger.
     if (runnerResult && typeof runnerResult === "object") {
-      if (runnerResult.hasFullBacklog) {
+      if (typeof runnerResult.retryAfterMs === "number" && runnerResult.retryAfterMs >= 0) {
+        // 抽取失败/可疑空：按积压账本给出的退避时间重新武装 idle 计时器。
+        const delay = Math.max(5_000, runnerResult.retryAfterMs);
+        this.logger?.debug?.(
+          `${TAG} [${sessionKey}] L1 未推进游标，${Math.round(delay / 1000)}s 后重试积压`,
+        );
+        timers.l1Idle.schedule(delay, () => this.onL1IdleTimeout(sessionKey));
+      } else if (runnerResult.hasFullBacklog) {
         this.logger?.debug?.(
           `${TAG} [${sessionKey}] L0 backlog detected (full batch) — enqueueing next L1 round`,
         );

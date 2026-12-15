@@ -34,6 +34,8 @@ import type { IMemoryStore } from "./store/types.js";
 import type { EmbeddingService } from "./store/embedding.js";
 import type { StorageAdapter } from "./storage/adapter.js";
 import { performAutoRecall } from "./hooks/auto-recall.js";
+import { L1BacklogStore, startL1BacklogScheduler } from "./record/l1-backlog.js";
+import { configureLlmHealth, llmHealth } from "./health/llm-health.js";
 import { reportRecallMetrics } from "./report/metric-tracking-recall.js";
 import { performAutoCapture } from "./hooks/auto-capture.js";
 import { executeMemorySearch, formatSearchResponse } from "./tools/memory-search.js";
@@ -177,6 +179,8 @@ export class TdaiCore {
    */
   private schedulerStartPromise?: Promise<void>;
   private storeReady?: Promise<void>;
+  /** L1 积压扫描器停止函数（进程退出/测试清理用）。 */
+  private backlogStop?: () => void;
 
   // ── Skill module (v2 redesign 2026-06-17) ──
   // Constructed in ensureSkillModuleWired after vectorStore + storage are ready,
@@ -773,6 +777,39 @@ export class TdaiCore {
     });
 
     this.logger.debug?.(`${TAG} Pipeline runners wired`);
+
+    // L1 积压恢复：账本持久化在 dataDir，进程重启/LLM 恢复后自动续跑。
+    this.startBacklogRecovery();
+  }
+
+  /** 幂等：启动积压扫描器 + 注册 LLM 恢复回调。 */
+  private startBacklogRecovery(): void {
+    if (this.backlogStop) return;
+    configureLlmHealth({ dataDir: this.dataDir, logger: this.logger });
+    const store = new L1BacklogStore(this.dataDir, this.logger);
+    // 重启后把 stalled 条目重新放开一次（仍受次数上限保护）
+    void store.unstallOnStartup().catch(() => {});
+    this.backlogStop = startL1BacklogScheduler({
+      dataDir: this.dataDir,
+      logger: this.logger,
+      resume: (sessionKey) => this.scheduler.resumeL1Session(sessionKey),
+    });
+    llmHealth.onRecovered(() => {
+      // API 恢复：不必等退避时长，立即把到期积压跑一遍
+      void this.resumeBacklogNow();
+    });
+  }
+
+  private async resumeBacklogNow(): Promise<void> {
+    try {
+      const rows = await new L1BacklogStore(this.dataDir, this.logger).activePending();
+      for (const e of rows) {
+        this.logger.info?.(`[memory-tdai] [l1-backlog] LLM 恢复，立即续跑 ${e.session_key}（第 ${e.attempts} 次）`);
+        this.scheduler.resumeL1Session(e.session_key);
+      }
+    } catch (err) {
+      this.logger.debug?.(`[memory-tdai] [l1-backlog] 恢复续跑失败: ${String(err)}`);
+    }
   }
 
   // ============================

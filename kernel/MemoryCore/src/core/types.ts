@@ -69,10 +69,20 @@ export interface LLMRunParams {
   systemPrompt?: string;
   /** Unique task identifier for logging and metrics. */
   taskId: string;
+  /**
+   * 记忆阶段标记（纯观测）：l1_extract / l2_facts / l3_persona。
+   * 只用于失败记录与 /health 告警归因，不影响任何判定逻辑。
+   */
+  stage?: string;
   /** Execution timeout in milliseconds (default: 120_000). */
   timeoutMs?: number;
   /** Max output tokens (optional — defaults to model catalog value). */
   maxTokens?: number;
+  /**
+   * 推理强度（仅 OpenAI 兼容的推理型模型生效，如 step-3.7-flash）。
+   * 设为 "low" 可避免 reasoning 吃光 maxTokens 导致正文为空。
+   */
+  reasoningEffort?: "low" | "medium" | "high";
   /**
    * Caller-provided tool dict (Vercel AI SDK shape). When set, REPLACES
    * the runner's default sandbox tools for this single call. Used by

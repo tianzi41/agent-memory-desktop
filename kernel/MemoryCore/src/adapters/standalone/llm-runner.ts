@@ -21,6 +21,7 @@ import path from "node:path";
 import { generateText, streamText, tool, stepCountIs, jsonSchema } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
 import { report } from "../../core/report/reporter.js";
+import { llmHealth } from "../../core/health/llm-health.js";
 import { writeFileAtomic } from "../../utils/atomic-write.js";
 import type {
   LLMRunner,
@@ -289,6 +290,8 @@ export class StandaloneLLMRunner implements LLMRunner {
     const runStartMs = Date.now();
     const timeoutMs = params.timeoutMs ?? this.config.timeoutMs ?? 120_000;
     const maxTokens = params.maxTokens ?? this.config.maxTokens ?? 4096;
+    /** 记忆阶段标记：只用于失败/告警归因，不参与任何判定。 */
+    const stage = params.stage ?? "other";
     const workspaceDir = params.workspaceDir ?? process.cwd();
     // Per-call overrides — when the caller supplies their own tools (e.g.
     // SkillExtractor's skill_list/skill_view/skill_manage), they trump the
@@ -341,7 +344,7 @@ export class StandaloneLLMRunner implements LLMRunner {
         ? AbortSignal.any([timeoutSignal, params.abortSignal])
         : timeoutSignal;
 
-      const callParams = {
+      const buildCallParams = (maxOut: number) => ({
         model: provider.chat(this.model),
         system: params.systemPrompt,
         prompt: params.prompt,
@@ -351,36 +354,56 @@ export class StandaloneLLMRunner implements LLMRunner {
         ...(tools && Object.keys(tools).length > 0
           ? { tools, stopWhen: stepCountIs(maxIterations) }
           : {}),
-        maxOutputTokens: maxTokens,
+        maxOutputTokens: maxOut,
+        ...(params.reasoningEffort
+          ? { providerOptions: { openai: { reasoningEffort: params.reasoningEffort } } }
+          : {}),
         abortSignal: combinedSignal,
         experimental_telemetry: {
           isEnabled: true,
           functionId: params.taskId,
           metadata: buildTelemetryMetadata(params),
         },
-      };
+      });
 
       // stream=true → streamText(给只吃流式的上游);否则 generateText。
       // 读 totalUsage 而不是单 step 的 usage —— tool-call 多 step 时后者只报最后一步,
       // 会漏掉前序工具调用请求的用量,导致 credit 计费偏低。
       // ai@6.0.164 的字段是 inputTokens/outputTokens/totalTokens。
-      const { text, usage, steps } = this.stream
-        ? await (async () => {
-            const streamResult = streamText(callParams);
-            return {
-              text: ((await streamResult.text) ?? "").trim(),
-              usage: await streamResult.totalUsage,
-              steps: await streamResult.steps,
-            };
-          })()
-        : await (async () => {
-            const genResult = await generateText(callParams);
-            return {
-              text: (genResult.text ?? "").trim(),
-              usage: genResult.totalUsage,
-              steps: genResult.steps,
-            };
-          })();
+      const invoke = async (maxOut: number) => {
+        const cp = buildCallParams(maxOut);
+        return this.stream
+          ? await (async () => {
+              const streamResult = streamText(cp);
+              return {
+                text: ((await streamResult.text) ?? "").trim(),
+                usage: await streamResult.totalUsage,
+                steps: await streamResult.steps,
+              };
+            })()
+          : await (async () => {
+              const genResult = await generateText(cp);
+              return {
+                text: (genResult.text ?? "").trim(),
+                usage: genResult.totalUsage,
+                steps: genResult.steps,
+              };
+            })();
+      };
+
+      const emptyNoTool = (r: { text: string; steps: any[] }): boolean =>
+        r.text.length === 0 && !r.steps.some((s) => (s.toolCalls?.length ?? 0) > 0);
+
+      let outcome = await invoke(maxTokens);
+      // 截断且正文为空（推理型模型 reasoning 吃光额度）：上限翻倍重试一次。
+      // 仍为空则交给下面的健康信号按 empty_output/length_truncated 记账，不静默吞掉。
+      if (emptyNoTool(outcome) && outcome.steps.at(-1)?.finishReason === "length") {
+        this.logger?.warn?.(
+          `${TAG} 输出被截断：stage=${stage} maxTokens=${maxTokens}，翻倍到 ${maxTokens * 2} 重试一次`,
+        );
+        outcome = await invoke(maxTokens * 2);
+      }
+      const { text, usage, steps } = outcome;
 
       const totalMs = Date.now() - runStartMs;
 
@@ -441,6 +464,20 @@ export class StandaloneLLMRunner implements LLMRunner {
         });
       }
 
+      // ── 健康信号（本地预警）：只在纯文本任务上把"空输出"算失败 ──
+      // L2/L3 走工具循环时，正文为空但工具已落盘是正常情况，不能误报。
+      const calledAnyTool = steps.some((s) => (s.toolCalls?.length ?? 0) > 0);
+      if (text.length === 0 && !calledAnyTool) {
+        const finish = steps.at(-1)?.finishReason;
+        if (finish === "length") {
+          llmHealth.record(false, "LLM 输出被 maxTokens 截断（正文为空）", "length_truncated", stage);
+        } else {
+          llmHealth.record(false, "LLM 返回空输出（多被 reasoning 或 maxTokens 截断）", "empty_output", stage);
+        }
+      } else {
+        llmHealth.record(true);
+      }
+
       return text;
     } catch (err) {
       const totalMs = Date.now() - runStartMs;
@@ -458,6 +495,11 @@ export class StandaloneLLMRunner implements LLMRunner {
           success: false,
           error: errMsg,
         });
+      }
+
+      // 调用方主动中止（例如 pipeline 丢锁）不代表上游故障，不计入健康告警。
+      if (!params.abortSignal?.aborted) {
+        llmHealth.record(false, errMsg, undefined, stage);
       }
 
       throw err;

@@ -23,6 +23,7 @@ async function init() {
   }
   $("headerStatus").textContent = s.gateway.healthy ? "内核运行中" : "内核未运行";
   $("headerStatus").className = "header-status " + (s.gateway.healthy ? "ok" : "bad");
+  renderAlerts(s.alerts);
   if (s.setupDone) { showConsole(s); } else { showWizard(); }
 }
 
@@ -446,9 +447,35 @@ async function refresh() {
   }
   $("headerStatus").textContent = s.gateway.healthy ? "内核运行中" : "内核未运行";
   $("headerStatus").className = "header-status " + (s.gateway.healthy ? "ok" : "bad");
+  renderAlerts(s.alerts);
   if (s.setupDone) renderStatus(s);
   refreshDaily();
   refreshHttpBridge(s);
+}
+
+// LLM 健康告警横幅：内核侧已做"达阈值才出现 + 冷却期内只提示一次"，
+// 前端只负责展示当前活跃告警；恢复后 alerts 为空 → 横幅自动消失。
+const ALERT_SEEN_KEY = "am:llm-alert-seen";
+function renderAlerts(alerts) {
+  const el = $("alertBar");
+  if (!el) return;
+  const list = Array.isArray(alerts) ? alerts : [];
+  if (list.length === 0) {
+    el.classList.add("hidden");
+    el.innerHTML = "";
+    try { sessionStorage.removeItem(ALERT_SEEN_KEY); } catch { /* ignore */ }
+    return;
+  }
+  const a = list[0] || {};
+  try {
+    if (a.id && sessionStorage.getItem(ALERT_SEEN_KEY) !== a.id) sessionStorage.setItem(ALERT_SEEN_KEY, a.id);
+  } catch { /* ignore */ }
+  el.innerHTML =
+    `<b>⚠ 记忆提炼异常</b>：${esc(a.message || "模型调用失败")}` +
+    (a.detail ? `<span class="alert-detail">（${esc(String(a.detail).slice(0, 160))}）</span>` : "") +
+    `<button class="alert-close" title="关闭">×</button>`;
+  el.classList.remove("hidden");
+  el.querySelector(".alert-close")?.addEventListener("click", () => el.classList.add("hidden"));
 }
 
 // HTTP 桥状态（URL-only 客户端依赖它；enabled/running 双态，默认关闭）

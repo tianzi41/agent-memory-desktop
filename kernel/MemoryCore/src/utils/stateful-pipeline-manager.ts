@@ -239,10 +239,48 @@ export class StatefulPipelineManager {
     }
   }
 
+  /**
+   * 积压恢复：直接入队一个 L1 任务（不增加会话计数、不重设 idle 计时器）。
+   * 与 MemoryPipelineManager.resumeL1Session 对齐，供 backlog scanner /
+   * LLM 恢复回调在 distributed 模式下使用。
+   */
+  resumeL1Session(sessionKey: string, delayMs = 0): void {
+    if (this.destroyed) return;
+    if (this.sessionFilter.shouldSkip(sessionKey)) return;
+    const instanceId = this.defaultInstanceId;
+    if (!instanceId || instanceId === "__unset__") {
+      this.logger?.warn?.(
+        `${TAG} [${sessionKey}] backlog resume skipped: instanceId=__unset__ (service mode needs explicit instance)`,
+      );
+      return;
+    }
+    this._activeInstances.add(instanceId);
+    const enqueue = () => {
+      if (this.destroyed) return;
+      void this.stateBackend.enqueueTask({
+        id: `L1-resume-${sessionKey}-${Date.now()}`,
+        type: "L1",
+        instanceId,
+        sessionId: sessionKey,
+        priority: 0,
+        data: { instanceId },
+        createdAt: Date.now(),
+      }).catch((err: unknown) => {
+        this.logger?.warn?.(`${TAG} [${sessionKey}] backlog resume enqueue failed: ${String(err)}`);
+      });
+      this.logger?.info?.(`${TAG} [${sessionKey}] backlog resume: L1 task enqueued (instance=${instanceId})`);
+    };
+    if (delayMs > 0) {
+      const timer = setTimeout(enqueue, delayMs);
+      timer.unref?.();
+    } else {
+      enqueue();
+    }
+  }
+
   // ============================
   // Session End
   // ============================
-
   async flushSession(sessionKey: string, instanceId?: string, teamId?: string, agentId?: string): Promise<void> {
     if (this.destroyed) return;
     if (this.sessionFilter.shouldSkip(sessionKey)) return;

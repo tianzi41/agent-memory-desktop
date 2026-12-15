@@ -1,6 +1,6 @@
 // server.mjs — AgentMemory Desktop Web 服务（Node 原生 http，零 npm 依赖）
 import http from "node:http";
-import { readFileSync, existsSync, statSync } from "node:fs";
+import { readFileSync, existsSync, statSync, mkdirSync, renameSync, createWriteStream } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { health, startKernel, stopKernel, loadAppConfig, kernelRunning, beginKernelMaintenance, endKernelMaintenance, kernelInMaintenance } from "./lib/kernel.mjs";
@@ -20,6 +20,42 @@ const STATIC_DIR = path.join(__dirname, "static");
 const BACKUP_ROOT = path.resolve(import.meta.dirname, "..", "backup");
 const PORT = 8430;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---- web.log 兜底 ----
+// 旧版完全依赖 launcher.ps1 的 stdout 重定向；若 Web 被其它方式启动（手动
+// node、崩溃后由外部拉起、父进程提前退出），logs/web.log 恒为 0 字节，排障
+// 时无任何线索。这里由进程自己写日志，与启动方式解耦；同时把 console.*
+// 收敛到同一个文件，避免重定向场景下出现双份。
+const LOG_DIR = path.join(__dirname, "..", "logs");
+const LOG_FILE = path.join(LOG_DIR, "web.log");
+let webLogStream = null;
+try {
+  mkdirSync(LOG_DIR, { recursive: true });
+  try {
+    if (existsSync(LOG_FILE) && statSync(LOG_FILE).size > 10 * 1024 * 1024) renameSync(LOG_FILE, LOG_FILE + ".1");
+  } catch { /* 轮转失败继续追加 */ }
+  webLogStream = createWriteStream(LOG_FILE, { flags: "a" });
+  webLogStream.on("error", () => { webLogStream = null; });
+} catch { webLogStream = null; }
+
+// stdout 是普通文件时说明启动方已重定向；我们仍只写自己的 stream，
+// 保证一份日志且路径固定。
+
+const fmtLogArg = (a) => {
+  if (typeof a === "string") return a;
+  if (a instanceof Error) return a.stack || a.message;
+  try { return JSON.stringify(a); } catch { return String(a); }
+};
+function writeWebLog(level, args) {
+  if (!webLogStream) return;
+  const line = `${new Date().toISOString()} ${level} ${args.map(fmtLogArg).join(" ")}\n`;
+  try { webLogStream.write(line); } catch { /* 日志失败不影响服务 */ }
+}
+console.log = (...args) => writeWebLog("INFO", args);
+console.warn = (...args) => writeWebLog("WARN", args);
+console.error = (...args) => writeWebLog("ERROR", args);
+process.on("exit", () => { try { webLogStream?.end(); } catch { /* ignore */ } });
+
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml" };
 
@@ -124,6 +160,19 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // ---- 管理网页自身健康检查 ----
+    // 供运维脚本/托盘/外部监控探活；不触发内核探测，保持廉价。
+    if (url.pathname === "/health" && req.method === "GET") {
+      json(res, 200, {
+        ok: true,
+        service: "agent-memory-web",
+        port: PORT,
+        uptime: Math.floor(process.uptime()),
+        kernelPort: loadAppConfig()?.gatewayPort || 8420,
+      });
+      return;
+    }
+
     // ---- 备份 zip 下载（须在静态文件分支前：/backup/ 不是 /api/ 前缀）----
     if (url.pathname.startsWith("/backup/") && req.method === "GET") {
       const name = path.basename(decodeURIComponent(url.pathname.slice("/backup/".length)));
@@ -161,6 +210,9 @@ const server = http.createServer(async (req, res) => {
         // 改由 /api/config/secret 在编辑表单打开的瞬间按需取
         dataDir: cfg?.dataDir || defaultDataDir(),
         gateway: { healthy: h.ok, detail: h.body?.services ? { pipeline: h.body.services.pipelineWorker } : h.error },
+        // LLM 健康告警：内核达阈值才给出，恢复后自动为空
+        alerts: Array.isArray(h.body?.alerts) ? h.body.alerts : [],
+        llm: h.body?.llm ?? null,
         httpBridge: { running: httpBridgeRunning(), enabled: cfg?.httpBridge === true, url: "http://127.0.0.1:8410/mcp", lastError: cfg?.httpBridge === true && !httpBridgeRunning() ? httpBridgeLastError() : null },
         gatewayPort: cfg?.gatewayPort || 8420,
         kernelManaged: kernelRunning(),
@@ -283,6 +335,28 @@ const server = http.createServer(async (req, res) => {
       kernelStoppedByUser = true; // 手动停止：看护不插手，直到用户点启动
       kernelHealthMiss = 0;
       json(res, 200, { stopped: await stopKernel() });
+      return;
+    }
+
+    // 外部看护（watchdog.ps1，每 30s）专用：Web 活着但 8420 不健康时拉起内核。
+    // 与 /api/kernel/start 的区别：尊重「用户手动停止」、维护窗与重启冷却——
+    // 外部看护若无脑 start，会把用户主动停掉的核又拉起来。
+    if (url.pathname === "/api/kernel/ensure" && req.method === "POST") {
+      const h = await health(3000);
+      if (h.ok) { kernelHealthMiss = 0; json(res, 200, { ok: true, healthy: true, started: false }); return; }
+      if (kernelStoppedByUser) { json(res, 200, { ok: true, healthy: false, skipped: "stopped_by_user" }); return; }
+      if (kernelInMaintenance()) { json(res, 200, { ok: true, healthy: false, skipped: "maintenance" }); return; }
+      if (Date.now() - kernelLastRestartAt < 60_000) { json(res, 200, { ok: true, healthy: false, skipped: "cooldown" }); return; }
+      kernelHealthMiss++;
+      try {
+        const k = await startKernel();
+        kernelLastRestartAt = Date.now();
+        kernelHealthMiss = 0;
+        json(res, 200, { ok: true, healthy: !!k.healthy, started: !!k.started, reused: !!k.reused, pid: k.pid, error: k.error });
+      } catch (e) {
+        kernelLastRestartAt = Date.now();
+        json(res, 200, { ok: false, healthy: false, error: String(e.message || e) });
+      }
       return;
     }
 
@@ -457,10 +531,13 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (url.pathname === "/api/shutdown" && req.method === "POST") {
-      json(res, 200, { ok: true });
+      // keepKernel=1：只重启网页，内核留着继续服务 MCP。
+      // 网页重启窗口里 8420 不掉，MCP 写入不再出现"网页绿、工具 10061"。
+      const keepKernel = url.searchParams.get("keepKernel") === "1";
+      json(res, 200, { ok: true, keepKernel });
       // #43：停核最多等 5s——队列里可能压着最长 60s 的 startKernel，
       // 停机路径干等会把退出拖死；超时也继续停桥+退出流程
-      await Promise.race([stopKernel(), sleep(5000)]);
+      if (!keepKernel) await Promise.race([stopKernel(), sleep(5000)]);
       stopHttpBridge();
       setTimeout(() => process.exit(0), 300).unref();
       return;
@@ -604,6 +681,9 @@ server.listen(PORT, "127.0.0.1", () => {
         console.log("[AgentMemory Desktop] kernel down, auto-starting...");
         await startKernel();
         console.log("[AgentMemory Desktop] kernel auto-start done");
+      } else {
+        // 解耦：Web 单独重启（keepKernel / 崩溃复活）时 8420 还在，直接复用
+        console.log("[AgentMemory Desktop] kernel healthy, reused (external or surviving instance)");
       }
     } catch (e) {
       // 自动拉起失败不能变成未处理拒绝把进程带走（watchdog 30s 后会再拉 web）
